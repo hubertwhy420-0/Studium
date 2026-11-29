@@ -2529,18 +2529,27 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     : 'px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 flex items-center space-x-1.5';
             }
 
-            const stage = document.getElementById('quiz-question-stage');
-            if (stage) {
-                stage.classList.remove('animate-success-sweep', 'animate-incorrect-shake');
-                triggerAnimatedClass(stage, ['animate-card-reveal']);
-            }
+                     const stage = document.getElementById('quiz-question-stage');
+         const fcSurface = document.getElementById('flashcard-surface');
+         if (stage) {
+             stage.classList.remove('animate-success-sweep', 'animate-incorrect-shake');
+             triggerAnimatedClass(stage, ['animate-card-reveal']);
+         }
+         if (fcSurface) {
+             fcSurface.classList.remove('animate-success-sweep', 'animate-incorrect-shake');
+         }
 
-            document.getElementById('quiz-question-text').textContent = q.question;
+         const promptHeadingEl = document.getElementById('quiz-question-text');
+         if (promptHeadingEl) {
+             promptHeadingEl.textContent = q.question;
+             promptHeadingEl.classList.toggle('hidden', activeQuiz.mode === 'flashcard');
+         }
 
-            const mcqContainer = document.getElementById('quiz-mcq-container');
-            const fcContainer = document.getElementById('quiz-flashcard-container');
-            const expBox = document.getElementById('quiz-explanation-box');
-            const expText = document.getElementById('quiz-explanation-text');
+         const mcqContainer = document.getElementById('quiz-mcq-container');
+         const fcContainer = document.getElementById('quiz-flashcard-container');
+         const expBox = document.getElementById('quiz-explanation-box');
+         const expText = document.getElementById('quiz-explanation-text');
+
 
             const answeredInfo = activeQuiz.answeredMap[ref.questionId];
 
@@ -2589,36 +2598,67 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 } else {
                     expBox.classList.add('hidden');
                 }
-            } else {
-                mcqContainer.classList.add('hidden');
-                fcContainer.classList.remove('hidden');
+         } else {
+             mcqContainer.classList.add('hidden');
+             fcContainer.classList.remove('hidden');
+             expBox.classList.add('hidden');
 
-                const isFlipped = Boolean(activeQuiz.flippedMap[ref.questionId]);
-                const ansEl = document.getElementById('flashcard-answer-text');
-                const hintEl = document.getElementById('flashcard-hint-text');
-                const sideLabel = document.getElementById('flashcard-side-label');
-                const rateBtns = document.getElementById('flashcard-rating-buttons');
+             const isFlipped = Boolean(activeQuiz.flippedMap[ref.questionId]);
+             const frontContent = document.getElementById('flashcard-front-content');
+             const backContent = document.getElementById('flashcard-back-content');
+             const sideLabel = document.getElementById('flashcard-side-label');
+             const bottomDock = document.getElementById('flashcard-bottom-dock');
+             const frontQEl = document.getElementById('flashcard-front-question');
+             const ansEl = document.getElementById('flashcard-answer-text');
+             const expWrap = document.getElementById('flashcard-explanation-wrap');
+             const expDivider = document.getElementById('flashcard-explanation-divider');
+             const fcExpText = document.getElementById('flashcard-explanation-text');
 
-                if (isFlipped) {
-                    ansEl.textContent = q.correctAnswer;
-                    ansEl.classList.remove('hidden');
-                    hintEl.classList.add('hidden');
-                    sideLabel.textContent = 'Answer Revealed';
-                    rateBtns.classList.remove('hidden');
-                } else {
-                    ansEl.classList.add('hidden');
-                    hintEl.classList.remove('hidden');
-                    sideLabel.textContent = 'Click card to reveal answer';
-                    rateBtns.classList.add('hidden');
-                }
+             if (frontQEl) frontQEl.textContent = q.question;
+             if (ansEl) ansEl.textContent = q.correctAnswer;
 
-                if (isFlipped && q.explanation) {
-                    expBox.classList.remove('hidden');
-                    expText.textContent = q.explanation;
-                } else {
-                    expBox.classList.add('hidden');
-                }
-            }
+             if (q.explanation) {
+                 expWrap.classList.remove('hidden');
+                 expDivider.classList.remove('hidden');
+                 fcExpText.textContent = q.explanation;
+             } else {
+                 expWrap.classList.add('hidden');
+                 expDivider.classList.add('hidden');
+             }
+
+             if (isFlipped) {
+                 sideLabel.classList.remove('hidden');
+                 frontContent.classList.add('hidden');
+                 backContent.classList.remove('hidden');
+                 bottomDock.classList.remove('hidden');
+                 if (fcSurface) {
+                     fcSurface.classList.remove('border-slate-700/80');
+                     fcSurface.classList.add('border-indigo-500/40');
+                 }
+             } else {
+                 sideLabel.classList.add('hidden');
+                 frontContent.classList.remove('hidden');
+                 backContent.classList.add('hidden');
+                 bottomDock.classList.add('hidden');
+                 if (fcSurface) {
+                     fcSurface.classList.add('border-slate-700/80');
+                     fcSurface.classList.remove('border-indigo-500/40');
+                 }
+             }
+
+             const incBtn = document.getElementById('flashcard-grade-incorrect');
+             const corBtn = document.getElementById('flashcard-grade-correct');
+             if (incBtn) {
+                 incBtn.className = answeredInfo && !answeredInfo.isCorrect
+                     ? 'py-3.5 px-4 rounded-xl bg-rose-600/30 text-rose-100 border-2 border-rose-400 text-sm font-bold flex items-center justify-center space-x-2'
+                     : 'py-3.5 px-4 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 border border-rose-800/70 text-sm font-bold flex items-center justify-center space-x-2';
+             }
+             if (corBtn) {
+                 corBtn.className = answeredInfo && answeredInfo.isCorrect
+                     ? 'py-3.5 px-4 rounded-xl bg-emerald-600/30 text-emerald-100 border-2 border-emerald-400 text-sm font-bold flex items-center justify-center space-x-2'
+                     : 'py-3.5 px-4 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-800/70 text-sm font-bold flex items-center justify-center space-x-2';
+             }
+         }
 
             const prevBtn = document.getElementById('quiz-prev-btn');
             const nextBtn = document.getElementById('quiz-next-btn');
@@ -2677,21 +2717,16 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             }
             q.status = computeQuestionStatus(q, appState.settings);
             activeQuiz.answeredMap[ref.questionId] = { selected: isCorrect ? 'got_it' : 'missed', isCorrect };
-
-            const stage = document.getElementById('quiz-question-stage');
-            if (stage) {
-                stage.classList.remove('animate-success-sweep', 'animate-incorrect-shake');
-                void stage.offsetWidth;
-                stage.classList.add(isCorrect ? 'animate-success-sweep' : 'animate-incorrect-shake');
-            }
+            activeQuiz.flippedMap[ref.questionId] = true;
 
             saveStateToLocal();
-            if (activeQuiz.index < activeQuiz.questionRefs.length - 1) {
-                activeQuiz.index += 1;
-                renderActiveQuizQuestion();
-            } else {
-                renderActiveQuizQuestion();
-                showToast('Completed flashcard session!', 'success');
+            renderActiveQuizQuestion();
+
+            const fcSurface = document.getElementById('flashcard-surface');
+            if (fcSurface) {
+                fcSurface.classList.remove('animate-success-sweep', 'animate-incorrect-shake');
+                void fcSurface.offsetWidth;
+                fcSurface.classList.add(isCorrect ? 'animate-success-sweep' : 'animate-incorrect-shake');
             }
         }
 
@@ -2760,7 +2795,7 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
         }
 
         function animateFlashcardSurface() {
-            const card = document.querySelector('#quiz-flashcard-container > div:first-child');
+            const card = document.getElementById('flashcard-surface');
             triggerAnimatedClass(card, ['animate-flashcard-flip', 'animate-card-reveal']);
         }
 
