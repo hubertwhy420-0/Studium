@@ -194,6 +194,10 @@
             border-color: #6366f1;
             box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
         }
+        .recent-box-item {
+            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, opacity 0.22s ease;
+            will-change: transform;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white relative">
@@ -744,10 +748,24 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     </div>
                 </div>
 
+                <!-- Session Progress Bar & Full-Width Centered Recent Questions Strip (MCQ & Flashcards) -->
+                <div id="quiz-bottom-progress-wrap" class="pt-4 border-t border-slate-800/80 space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                        <span id="quiz-progress-summary" class="font-semibold text-slate-300">0 / 0 graded</span>
+                        <span id="quiz-progress-pct" class="font-bold text-indigo-400">0%</span>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                        <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-indigo-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <div class="w-full py-2 px-2 rounded-xl bg-slate-950/75 border border-slate-800/80 overflow-hidden">
+                        <div id="quiz-recent-row" class="w-full flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap" aria-label="Recent and upcoming questions"></div>
+                    </div>
+                </div>
+
                 <!-- Quiz Footer Navigation -->
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
                     <button type="button" id="quiz-prev-btn" onclick="prevQuizQuestion()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-sm font-semibold shrink-0">Previous</button>
-                    <div class="hidden sm:flex flex-wrap items-center justify-center gap-1.5 flex-1 min-w-[140px] max-w-xl" id="quiz-dots-indicator"></div>
+                    <div class="hidden" id="quiz-dots-indicator"></div>
                     <button type="button" id="quiz-next-btn" onclick="nextQuizQuestion()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-950/60 shrink-0">Next Question</button>
                 </div>
             </div>
@@ -2516,13 +2534,15 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 [pool[i], pool[j]] = [pool[j], pool[i]];
             }
 
+            const initialRefs = pool.slice(0, count);
             activeQuiz = {
                 mode: appState.hub.mode || 'mcq',
-                questionRefs: pool.slice(0, count),
+                questionRefs: initialRefs,
                 index: 0,
                 answeredMap: {},
                 flippedMap: {},
-                shuffledOptionsMap: {}
+                shuffledOptionsMap: {},
+                recentIndices: initialRefs.length > 0 ? [0] : []
             };
 
             const navQuiz = document.getElementById('nav-quiz');
@@ -2712,22 +2732,112 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 }
             }
 
-            const dotsEl = document.getElementById('quiz-dots-indicator');
-            if (dotsEl) {
-                if (isFlashcardMode) {
-                    dotsEl.classList.remove('hidden');
-                    dotsEl.innerHTML = activeQuiz.questionRefs.map((itemRef, i) => {
-                        const isCurrent = i === idx;
+            const quizProgressWrap = document.getElementById('quiz-bottom-progress-wrap');
+            const quizProgressSummary = document.getElementById('quiz-progress-summary');
+            const quizProgressPct = document.getElementById('quiz-progress-pct');
+            const quizProgressBar = document.getElementById('quiz-progress-bar');
+            const quizRecentRow = document.getElementById('quiz-recent-row');
+
+            if (quizProgressWrap) {
+                quizProgressWrap.classList.remove('hidden');
+
+                if (!Array.isArray(activeQuiz.recentIndices)) {
+                    activeQuiz.recentIndices = [];
+                }
+                activeQuiz.recentIndices = activeQuiz.recentIndices.filter(i => i !== idx);
+                activeQuiz.recentIndices.push(idx);
+                if (activeQuiz.recentIndices.length > 8) {
+                    activeQuiz.recentIndices = activeQuiz.recentIndices.slice(-8);
+                }
+
+                const gradedCount = Object.keys(activeQuiz.answeredMap || {}).length;
+                const pct = total > 0 ? Math.round((gradedCount / total) * 100) : 0;
+                const unitLabel = isFlashcardMode ? 'Card' : 'Question';
+                if (quizProgressSummary) {
+                    quizProgressSummary.textContent = `${unitLabel} ${idx + 1} of ${total} • ${gradedCount} graded`;
+                }
+                if (quizProgressPct) {
+                    quizProgressPct.textContent = `${pct}%`;
+                }
+                if (quizProgressBar) {
+                    quizProgressBar.style.width = `${pct}%`;
+                }
+
+                if (quizRecentRow) {
+                    const prevRects = new Map();
+                    quizRecentRow.querySelectorAll('[data-q-idx]').forEach(el => {
+                        prevRects.set(el.getAttribute('data-q-idx'), el.getBoundingClientRect());
+                    });
+
+                    // Build ordered track: past/answered on left -> current (most recent) in centre -> upcoming on right
+                    const pastIndices = [];
+                    for (let i = 0; i < idx; i += 1) pastIndices.push(i);
+                    const upcomingIndices = [];
+                    for (let i = idx + 1; i < total; i += 1) upcomingIndices.push(i);
+
+                    // Keep a balanced window centered around idx so the strip spans full width cleanly
+                    const maxSide = 9;
+                    const visiblePast = pastIndices.slice(-maxSide);
+                    const visibleUpcoming = upcomingIndices.slice(0, maxSide);
+                    const orderedIndices = [...visiblePast, idx, ...visibleUpcoming];
+
+                    quizRecentRow.innerHTML = orderedIndices.map(qIdx => {
+                        const itemRef = activeQuiz.questionRefs[qIdx];
+                        if (!itemRef) return '';
+                        const isCurrent = qIdx === idx;
+                        const isAnswered = Object.prototype.hasOwnProperty.call(activeQuiz.answeredMap || {}, itemRef.questionId);
                         const ans = activeQuiz.answeredMap[itemRef.questionId]?.isCorrect;
-                        let dotColor = 'bg-slate-700';
-                        if (ans === true) dotColor = 'bg-emerald-400';
-                        else if (ans === false) dotColor = 'bg-rose-400';
-                        else if (isCurrent) dotColor = 'bg-indigo-400';
-                        return `<span class="h-2 rounded-full transition-all ${isCurrent ? 'w-6' : 'w-2'} ${dotColor}"></span>`;
+
+                        let boxStyle = '';
+                        let sizeClass = 'w-5 h-5 sm:w-6 sm:h-6 rounded-[5px]';
+
+                        if (isCurrent) {
+                            sizeClass = 'w-6 h-6 sm:w-7 sm:h-7 rounded-[6px] scale-110 z-10';
+                            if (ans === true) {
+                                boxStyle = 'bg-emerald-400 border-emerald-200 ring-2 ring-indigo-400 shadow-[0_0_12px_rgba(52,211,153,0.55)]';
+                            } else if (ans === false) {
+                                boxStyle = 'bg-rose-400 border-rose-200 ring-2 ring-indigo-400 shadow-[0_0_12px_rgba(251,113,133,0.55)]';
+                            } else {
+                                boxStyle = 'bg-indigo-400 border-indigo-200 ring-2 ring-white/70 shadow-[0_0_12px_rgba(129,140,248,0.65)]';
+                            }
+                        } else if (isAnswered) {
+                            if (ans === true) {
+                                boxStyle = 'bg-emerald-500/85 border-emerald-400/70 opacity-90 hover:opacity-100';
+                            } else {
+                                boxStyle = 'bg-rose-500/85 border-rose-400/70 opacity-90 hover:opacity-100';
+                            }
+                        } else if (qIdx < idx) {
+                            // Visited/past ungraded shifted left
+                            boxStyle = 'bg-slate-600/80 border-slate-500/70 opacity-75 hover:opacity-100';
+                        } else {
+                            // Upcoming on the right shifting toward centre
+                            boxStyle = 'bg-slate-800/90 border-slate-700/80 opacity-65 hover:opacity-100';
+                        }
+
+                        const roleLabel = isCurrent
+                            ? `Current question ${qIdx + 1}`
+                            : (qIdx < idx ? `Previous question ${qIdx + 1}` : `Upcoming question ${qIdx + 1}`);
+
+                        return `<button type="button" data-q-idx="${qIdx}" onclick="jumpToQuizQuestion(${qIdx})" aria-label="${roleLabel}" class="recent-box-item ${sizeClass} border shrink-0 cursor-pointer ${boxStyle}"></button>`;
                     }).join('');
-                } else {
-                    dotsEl.classList.add('hidden');
-                    dotsEl.innerHTML = '';
+
+                    // FLIP animation so boxes visibly shift left and right into place around the centre
+                    requestAnimationFrame(() => {
+                        quizRecentRow.querySelectorAll('[data-q-idx]').forEach(el => {
+                            const key = el.getAttribute('data-q-idx');
+                            const oldRect = prevRects.get(key);
+                            if (!oldRect) return;
+                            const newRect = el.getBoundingClientRect();
+                            const dx = oldRect.left - newRect.left;
+                            if (Math.abs(dx) > 0.5) {
+                                el.style.transition = 'none';
+                                el.style.transform = `translateX(${dx}px)${key === String(idx) ? ' scale(1.1)' : ''}`;
+                                void el.offsetWidth;
+                                el.style.transition = '';
+                                el.style.transform = '';
+                            }
+                        });
+                    });
                 }
             }
 
@@ -2832,6 +2942,14 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 el.style.backgroundSize = '';
                 el.style.backgroundPosition = '';
             });
+        }
+
+        function jumpToQuizQuestion(targetIdx) {
+            if (!activeQuiz) return;
+            if (targetIdx < 0 || targetIdx >= activeQuiz.questionRefs.length) return;
+            clearQuizFeedbackAnimations();
+            activeQuiz.index = targetIdx;
+            renderActiveQuizQuestion();
         }
 
         function prevQuizQuestion() {
