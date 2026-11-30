@@ -707,8 +707,24 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
                     </div>
                 </div>
 
+                <div class="pt-4 border-t border-slate-800 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2">
+                            <label for="setting-rest-interval" class="block text-xs font-bold uppercase tracking-wider text-indigo-400">Rest Interval (Every X Questions)</label>
+                            <p class="text-xs text-slate-400">Trigger a break after answering this many questions. Set to <code class="text-slate-300">0</code> to disable.</p>
+                            <input type="number" id="setting-rest-interval" min="0" max="100" value="0" class="w-full mt-2 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white font-bold focus:outline-none focus:border-indigo-500">
+                        </div>
+
+                        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2">
+                            <label for="setting-rest-duration" class="block text-xs font-bold uppercase tracking-wider text-indigo-400">Break Duration (Seconds)</label>
+                            <p class="text-xs text-slate-400">Length of each break countdown in seconds (5–3600s; default is 60s).</p>
+                            <input type="number" id="setting-rest-duration" min="5" max="3600" value="60" class="w-full mt-2 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white font-bold focus:outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
-                    <button type="button" onclick="resetMasterySettingsToDefault()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Reset Defaults (1 / 2)</button>
+                    <button type="button" onclick="resetMasterySettingsToDefault()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Reset to Defaults</button>
                     <button type="button" onclick="saveMasterySettings()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-950/60">Save Settings</button>
                 </div>
             </div>
@@ -852,10 +868,79 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
                 </div>
 
                 <!-- Quiz Footer Navigation -->
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
+                <div id="quiz-footer-nav" class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
                     <button type="button" id="quiz-prev-btn" onclick="prevQuizQuestion()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-sm font-semibold shrink-0">Previous</button>
                     <button type="button" id="quiz-next-btn" onclick="nextQuizQuestion()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-950/60 shrink-0">Next Question</button>
                 </div>
+                <!-- Centered Countdown Pause Menu -->
+                <div id="quiz-rest-panel" class="hidden min-h-[420px] flex flex-col items-center justify-center bg-slate-950/95 border border-indigo-500/35 rounded-2xl p-6 sm:p-10 text-center animate-card-reveal">
+                    <div class="w-full max-w-md mx-auto flex flex-col items-center justify-center space-y-6">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest bg-indigo-950/90 text-indigo-300 border border-indigo-500/40">Paused</span>
+
+                        <div class="relative w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center">
+                            <svg class="w-full h-full -rotate-90 drop-shadow-[0_0_24px_rgba(99,102,241,0.22)]" viewBox="0 0 160 160" aria-hidden="true">
+                                <circle cx="80" cy="80" r="68" fill="rgba(15, 23, 42, 0.9)" stroke="rgba(30, 41, 59, 0.95)" stroke-width="10" />
+                                <circle id="quiz-rest-progress-ring" cx="80" cy="80" r="68" fill="none" stroke="#6366f1" stroke-width="10" stroke-linecap="round" stroke-dasharray="427.2566" stroke-dashoffset="0" class="transition-[stroke-dashoffset] duration-300 ease-linear" />
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center px-5 pointer-events-none">
+                                <div id="quiz-rest-countdown" class="text-4xl sm:text-5xl font-extrabold tracking-wider text-white font-mono tabular-nums">01:00</div>
+                                <span id="quiz-rest-duration-label" class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300/85 mt-1.5">60s Break Countdown</span>
+                            </div>
+                        </div>
+
+                        <p id="quiz-rest-subtitle" class="text-xs sm:text-sm text-slate-400">Take a short break before resuming your session.</p>
+
+                        <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                            <button type="button" id="quiz-rest-toggle-btn" onclick="togglePauseCountdown()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700">Pause Timer</button>
+                            <button type="button" onclick="skipRestInterval()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-950/60">Resume Quiz</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- End-of-Quiz Results Summary Panel -->
+                <div id="quiz-results-panel" class="hidden space-y-6 animate-card-reveal">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-6 space-y-5">
+                        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Session Complete</span>
+                                <h3 class="text-2xl font-extrabold text-white mt-0.5">Quiz Results</h3>
+                            </div>
+                            <div class="text-right">
+                                <div id="results-accuracy-badge" class="text-2xl font-extrabold text-emerald-400">0%</div>
+                                <div id="results-score-label" class="text-xs text-slate-400">0 / 0 correct</div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3 text-center">
+                            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+                                <div id="results-total-count" class="text-xl font-extrabold text-white">0</div>
+                                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mt-0.5">Questions</div>
+                            </div>
+                            <div class="bg-emerald-950/30 border border-emerald-800/50 rounded-xl p-3.5">
+                                <div id="results-correct-count" class="text-xl font-extrabold text-emerald-400">0</div>
+                                <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80 mt-0.5">Correct</div>
+                            </div>
+                            <div class="bg-rose-950/30 border border-rose-800/50 rounded-xl p-3.5">
+                                <div id="results-missed-count" class="text-xl font-extrabold text-rose-400">0</div>
+                                <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-300/80 mt-0.5">Missed / Ungraded</div>
+                            </div>
+                        </div>
+
+                        <div id="results-missed-review-wrap" class="hidden space-y-2.5 pt-2">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-rose-300">Missed Questions to Review</h4>
+                            <div id="results-missed-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <button type="button" onclick="exitQuizToHub()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold">Back to Home</button>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" id="results-retry-missed-btn" onclick="retryMissedFromResults()" class="hidden px-4 py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 text-rose-200 border border-rose-800/80 text-sm font-bold">Retry Missed</button>
+                            <button type="button" onclick="restartCurrentQuizSession()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-950/60">Run Again</button>
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
 
@@ -876,7 +961,9 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
 
         const DEFAULT_SETTINGS = {
             learningThreshold: 1,
-            masteredThreshold: 2
+            masteredThreshold: 2,
+            restIntervalQuestions: 0,
+            restDurationSeconds: 60
         };
 
         const DEFAULT_HUB = {
@@ -1143,6 +1230,8 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
             const rawSettings = root.settings && typeof root.settings === 'object' ? root.settings : {};
             const learningThreshold = Math.max(1, parseInt(rawSettings.learningThreshold, 10) || 1);
             const masteredThreshold = Math.max(learningThreshold, parseInt(rawSettings.masteredThreshold, 10) || 2);
+            const restIntervalQuestions = Math.max(0, parseInt(rawSettings.restIntervalQuestions, 10) || 0);
+            const restDurationSeconds = Math.min(3600, Math.max(5, parseInt(rawSettings.restDurationSeconds, 10) || 60));
 
             const rawHub = root.hub && typeof root.hub === 'object' ? root.hub : {};
             const validSubjectIds = new Set(subjects.map(s => s.id));
@@ -1175,7 +1264,7 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
 
             const normalized = {
                 subjects,
-                settings: { learningThreshold, masteredThreshold },
+                settings: { learningThreshold, masteredThreshold, restIntervalQuestions, restDurationSeconds },
                 hub: { subjectId, selectedChapterIds, filter, combinableFilters, sliderCount, mode }
             };
 
@@ -1892,7 +1981,19 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
             if (tabName === 'subjects') renderSubjectsTab();
             if (tabName === 'import') renderImportTab();
             if (tabName === 'settings') renderSettingsTab();
-            if (tabName === 'quiz') renderActiveQuizQuestion();
+            if (tabName === 'quiz') {
+                if (activeQuiz && activeQuiz.showingResults) {
+                    showQuizResultsScreen();
+                } else if (activeQuiz && activeQuiz.inRestBreak) {
+                    document.getElementById('quiz-question-stage')?.classList.add('hidden');
+                    document.getElementById('quiz-footer-nav')?.classList.add('hidden');
+                    document.getElementById('quiz-results-panel')?.classList.add('hidden');
+                    document.getElementById('quiz-rest-panel')?.classList.remove('hidden');
+                    updateRestCountdownUI();
+                } else {
+                    renderActiveQuizQuestion();
+                }
+            }
         }
 
         function renderAllViews() {
@@ -2876,21 +2977,29 @@ function setImportQuestionType(type) {
             helper.remove();
         }
 
-        // ---------- Mastery Settings ----------
+        // ---------- Mastery & Rest Settings ----------
         function renderSettingsTab() {
             const learnInput = document.getElementById('setting-learning-threshold');
             const masterInput = document.getElementById('setting-mastered-threshold');
+            const restInput = document.getElementById('setting-rest-interval');
+            const durInput = document.getElementById('setting-rest-duration');
             if (learnInput) learnInput.value = String(appState.settings.learningThreshold);
             if (masterInput) masterInput.value = String(appState.settings.masteredThreshold);
+            if (restInput) restInput.value = String(appState.settings.restIntervalQuestions || 0);
+            if (durInput) durInput.value = String(appState.settings.restDurationSeconds || 60);
         }
 
         function saveMasterySettings() {
             const learnVal = Math.max(1, parseInt(document.getElementById('setting-learning-threshold')?.value, 10) || 1);
             const masterVal = Math.max(learnVal, parseInt(document.getElementById('setting-mastered-threshold')?.value, 10) || 2);
+            const restVal = Math.max(0, parseInt(document.getElementById('setting-rest-interval')?.value, 10) || 0);
+            const durVal = Math.min(3600, Math.max(5, parseInt(document.getElementById('setting-rest-duration')?.value, 10) || 60));
 
             appState.settings = {
                 learningThreshold: learnVal,
-                masteredThreshold: masterVal
+                masteredThreshold: masterVal,
+                restIntervalQuestions: restVal,
+                restDurationSeconds: durVal
             };
 
             appState.subjects.forEach(s => {
@@ -2903,10 +3012,19 @@ function setImportQuestionType(type) {
 
             saveStateToLocal();
             renderAllViews();
-            showToast(`Mastery thresholds saved (Learning: ${learnVal}, Mastered: ${masterVal}).`, 'success');
+            showToast(`Settings saved (Learning: ${learnVal}, Mastered: ${masterVal}, Break: ${restVal > 0 ? `every ${restVal}q / ${durVal}s` : 'Off'}).`, 'success');
         }
 
         function resetMasterySettingsToDefault() {
+            clearRestTimer();
+            if (activeQuiz && activeQuiz.inRestBreak) {
+                activeQuiz.inRestBreak = false;
+                document.getElementById('quiz-rest-panel')?.classList.add('hidden');
+                document.getElementById('quiz-question-stage')?.classList.remove('hidden');
+                document.getElementById('quiz-footer-nav')?.classList.remove('hidden');
+            }
+            restTotalSec = DEFAULT_SETTINGS.restDurationSeconds;
+            restRemainingSec = DEFAULT_SETTINGS.restDurationSeconds;
             appState.settings = { ...DEFAULT_SETTINGS };
             appState.subjects.forEach(s => {
                 s.chapters.forEach(c => {
@@ -2917,7 +3035,8 @@ function setImportQuestionType(type) {
             });
             saveStateToLocal();
             renderAllViews();
-            showToast('Mastery settings reset to defaults (1 / 2).', 'info');
+            updateRestCountdownUI();
+            showToast('Settings reset to defaults (1 / 2, Rest Interval: Off, Break Timer: 60s).', 'info');
         }
 
         // ---------- Active Quiz & Flashcard Engine ----------
@@ -2935,6 +3054,7 @@ function setImportQuestionType(type) {
                 [pool[i], pool[j]] = [pool[j], pool[i]];
             }
 
+            clearRestTimer();
             activeQuiz = {
                 mode: appState.hub.mode || 'mcq',
                 questionRefs: pool.slice(0, count),
@@ -2942,8 +3062,15 @@ function setImportQuestionType(type) {
                 answeredMap: {},
                 pendingMultiMap: {},
                 flippedMap: {},
-                shuffledOptionsMap: {}
+                shuffledOptionsMap: {},
+                gradedCounter: 0,
+                inRestBreak: false,
+                showingResults: false
             };
+            document.getElementById('quiz-results-panel')?.classList.add('hidden');
+            document.getElementById('quiz-rest-panel')?.classList.add('hidden');
+            document.getElementById('quiz-question-stage')?.classList.remove('hidden');
+            document.getElementById('quiz-footer-nav')?.classList.remove('hidden');
 
             const navQuiz = document.getElementById('nav-quiz');
             const mobQuiz = document.getElementById('mob-nav-quiz');
@@ -2954,7 +3081,12 @@ function setImportQuestionType(type) {
         }
 
         function exitQuizToHub() {
+            clearRestTimer();
             activeQuiz = null;
+            document.getElementById('quiz-results-panel')?.classList.add('hidden');
+            document.getElementById('quiz-rest-panel')?.classList.add('hidden');
+            document.getElementById('quiz-question-stage')?.classList.remove('hidden');
+            document.getElementById('quiz-footer-nav')?.classList.remove('hidden');
             const navQuiz = document.getElementById('nav-quiz');
             const mobQuiz = document.getElementById('mob-nav-quiz');
             if (navQuiz) navQuiz.classList.add('hidden');
@@ -3321,10 +3453,14 @@ function setImportQuestionType(type) {
             }
             q.status = computeQuestionStatus(q, appState.settings);
 
+            const wasFirstAnswer = !activeQuiz.answeredMap[ref.questionId];
             activeQuiz.answeredMap[ref.questionId] = { selected: chosenOption, isCorrect };
 
             saveStateToLocal();
             renderActiveQuizQuestion();
+            if (wasFirstAnswer) {
+                maybeTriggerRestIntervalAfterAnswer();
+            }
 
             const displayOpts = activeQuiz.shuffledOptionsMap[ref.questionId] || [];
             displayOpts.forEach((opt, i) => {
@@ -3385,10 +3521,14 @@ function setImportQuestionType(type) {
             }
             q.status = computeQuestionStatus(q, appState.settings);
 
+            const wasFirstAnswer = !activeQuiz.answeredMap[ref.questionId];
             activeQuiz.answeredMap[ref.questionId] = { selected, isCorrect: isExactMatch };
 
             saveStateToLocal();
             renderActiveQuizQuestion();
+            if (wasFirstAnswer) {
+                maybeTriggerRestIntervalAfterAnswer();
+            }
 
             const displayOpts = activeQuiz.shuffledOptionsMap[ref.questionId] || [];
             displayOpts.forEach((opt, i) => {
@@ -3422,10 +3562,14 @@ function setImportQuestionType(type) {
                 q.wrongCount = (parseInt(q.wrongCount, 10) || 0) + 1;
             }
             q.status = computeQuestionStatus(q, appState.settings);
+            const wasFirstGrade = !activeQuiz.answeredMap[ref.questionId];
             activeQuiz.answeredMap[ref.questionId] = { selected: isCorrect ? 'got_it' : 'missed', isCorrect };
 
             saveStateToLocal();
             renderActiveQuizQuestion();
+            if (wasFirstGrade) {
+                maybeTriggerRestIntervalAfterAnswer();
+            }
 
             const surface = document.getElementById('flashcard-surface');
             if (isCorrect) {
@@ -3476,16 +3620,236 @@ function setImportQuestionType(type) {
             renderActiveQuizQuestion();
         }
 
+        let restTimerInterval = null;
+        let restRemainingSec = 60;
+        let restTotalSec = 60;
+        let restTimerPaused = false;
+
+        function clearRestTimer() {
+            if (restTimerInterval) {
+                clearInterval(restTimerInterval);
+                restTimerInterval = null;
+            }
+            restTimerPaused = false;
+            const toggleBtn = document.getElementById('quiz-rest-toggle-btn');
+            if (toggleBtn) toggleBtn.textContent = 'Pause Timer';
+        }
+
+        function maybeTriggerRestIntervalAfterAnswer() {
+            const intervalEvery = Math.max(0, parseInt(appState.settings?.restIntervalQuestions, 10) || 0);
+            if (!activeQuiz || intervalEvery <= 0 || activeQuiz.showingResults || activeQuiz.inRestBreak) return;
+
+            activeQuiz.gradedCounter = (activeQuiz.gradedCounter || 0) + 1;
+            if (activeQuiz.gradedCounter % intervalEvery === 0) {
+                startRestIntervalBreak(activeQuiz.gradedCounter);
+            }
+        }
+
+        function startRestIntervalBreak(completedCount) {
+            if (!activeQuiz) return;
+            const configuredDur = Math.min(3600, Math.max(5, parseInt(appState.settings?.restDurationSeconds, 10) || 60));
+            clearRestTimer();
+            activeQuiz.inRestBreak = true;
+            restTotalSec = configuredDur;
+            restRemainingSec = configuredDur;
+
+            const qStage = document.getElementById('quiz-question-stage');
+            const restPanel = document.getElementById('quiz-rest-panel');
+            const resultsPanel = document.getElementById('quiz-results-panel');
+            const footerNav = document.getElementById('quiz-footer-nav');
+            const subtitleEl = document.getElementById('quiz-rest-subtitle');
+            const durLabelEl = document.getElementById('quiz-rest-duration-label');
+
+            if (qStage) qStage.classList.add('hidden');
+            if (resultsPanel) resultsPanel.classList.add('hidden');
+            if (footerNav) footerNav.classList.add('hidden');
+            if (restPanel) restPanel.classList.remove('hidden');
+            if (durLabelEl) durLabelEl.textContent = `${configuredDur}s Break Countdown`;
+            if (subtitleEl) {
+                subtitleEl.textContent = `Completed ${completedCount} question${completedCount === 1 ? '' : 's'}. Countdown set to ${configuredDur}s.`;
+            }
+
+            updateRestCountdownUI();
+
+            restTimerInterval = setInterval(() => {
+                if (restTimerPaused) return;
+                restRemainingSec -= 1;
+                updateRestCountdownUI();
+                if (restRemainingSec <= 0) {
+                    skipRestInterval();
+                }
+            }, 1000);
+        }
+
+        function togglePauseCountdown() {
+            if (!activeQuiz || !activeQuiz.inRestBreak) return;
+            restTimerPaused = !restTimerPaused;
+            const toggleBtn = document.getElementById('quiz-rest-toggle-btn');
+            if (toggleBtn) {
+                toggleBtn.textContent = restTimerPaused ? 'Resume Timer' : 'Pause Timer';
+            }
+        }
+
+        function updateRestCountdownUI() {
+            const safeSec = Math.max(0, restRemainingSec);
+            const total = Math.max(1, restTotalSec);
+            const mins = String(Math.floor(safeSec / 60)).padStart(2, '0');
+            const secs = String(safeSec % 60).padStart(2, '0');
+            const countEl = document.getElementById('quiz-rest-countdown');
+            const ringEl = document.getElementById('quiz-rest-progress-ring');
+            if (countEl) countEl.textContent = `${mins}:${secs}`;
+            if (ringEl) {
+                const circumference = 2 * Math.PI * 68;
+                const ratio = Math.min(1, Math.max(0, safeSec / total));
+                ringEl.style.strokeDasharray = String(circumference);
+                ringEl.style.strokeDashoffset = String(circumference * (1 - ratio));
+            }
+        }
+
+        function skipRestInterval() {
+            clearRestTimer();
+            if (!activeQuiz) return;
+            activeQuiz.inRestBreak = false;
+
+            const restPanel = document.getElementById('quiz-rest-panel');
+            const qStage = document.getElementById('quiz-question-stage');
+            const footerNav = document.getElementById('quiz-footer-nav');
+
+            if (restPanel) restPanel.classList.add('hidden');
+            if (qStage) qStage.classList.remove('hidden');
+            if (footerNav) footerNav.classList.remove('hidden');
+
+            if (activeQuiz.pendingAdvanceAfterResults) {
+                activeQuiz.pendingAdvanceAfterResults = false;
+                showQuizResultsScreen();
+            }
+        }
+
         function nextQuizQuestion() {
             if (!activeQuiz) return;
+            if (activeQuiz.inRestBreak) {
+                skipRestInterval();
+                return;
+            }
             clearQuizFeedbackAnimations();
             if (activeQuiz.index < activeQuiz.questionRefs.length - 1) {
                 activeQuiz.index += 1;
                 renderActiveQuizQuestion();
             } else {
-                showToast('Quiz session complete!', 'success');
-                exitQuizToHub();
+                showQuizResultsScreen();
             }
+        }
+
+        function showQuizResultsScreen() {
+            if (!activeQuiz) return;
+            clearRestTimer();
+            activeQuiz.showingResults = true;
+
+            const total = activeQuiz.questionRefs.length;
+            let correctCount = 0;
+            const missedItems = [];
+
+            activeQuiz.questionRefs.forEach((ref, i) => {
+                const entry = activeQuiz.answeredMap[ref.questionId];
+                if (entry && entry.isCorrect) {
+                    correctCount += 1;
+                } else {
+                    const subj = appState.subjects.find(s => s.id === ref.subjectId);
+                    const chap = subj?.chapters.find(c => c.id === ref.chapterId);
+                    const q = chap?.questions.find(item => item.id === ref.questionId);
+                    missedItems.push({ ref, q, index: i });
+                }
+            });
+
+            const missedCount = total - correctCount;
+            const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+
+            document.getElementById('quiz-question-stage')?.classList.add('hidden');
+            document.getElementById('quiz-rest-panel')?.classList.add('hidden');
+            document.getElementById('quiz-footer-nav')?.classList.add('hidden');
+
+            const resultsPanel = document.getElementById('quiz-results-panel');
+            if (resultsPanel) resultsPanel.classList.remove('hidden');
+
+            document.getElementById('results-accuracy-badge').textContent = `${accuracy}%`;
+            document.getElementById('results-score-label').textContent = `${correctCount} / ${total} correct`;
+            document.getElementById('results-total-count').textContent = String(total);
+            document.getElementById('results-correct-count').textContent = String(correctCount);
+            document.getElementById('results-missed-count').textContent = String(missedCount);
+
+            const retryBtn = document.getElementById('results-retry-missed-btn');
+            const reviewWrap = document.getElementById('results-missed-review-wrap');
+            const missedListEl = document.getElementById('results-missed-list');
+
+            if (missedItems.length > 0) {
+                retryBtn?.classList.remove('hidden');
+                reviewWrap?.classList.remove('hidden');
+                if (missedListEl) {
+                    missedListEl.innerHTML = missedItems.map(item => {
+                        const promptText = item.q?.question || `Question #${item.index + 1}`;
+                        const ansText = item.q ? getQuestionCorrectAnswers(item.q).join(' | ') : '';
+                        return `
+                            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1 text-left">
+                                <p class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(promptText)}</p>
+                                ${ansText ? `<p class="text-xs text-emerald-400">Answer: ${escapeHtml(ansText)}</p>` : ''}
+                            </div>
+                        `;
+                    }).join('');
+                }
+            } else {
+                retryBtn?.classList.add('hidden');
+                reviewWrap?.classList.add('hidden');
+            }
+        }
+
+        function restartCurrentQuizSession() {
+            if (!activeQuiz) return;
+            clearRestTimer();
+            activeQuiz = {
+                mode: activeQuiz.mode,
+                questionRefs: [...activeQuiz.questionRefs],
+                index: 0,
+                answeredMap: {},
+                pendingMultiMap: {},
+                flippedMap: {},
+                shuffledOptionsMap: {},
+                gradedCounter: 0,
+                inRestBreak: false,
+                showingResults: false
+            };
+            document.getElementById('quiz-results-panel')?.classList.add('hidden');
+            document.getElementById('quiz-rest-panel')?.classList.add('hidden');
+            document.getElementById('quiz-question-stage')?.classList.remove('hidden');
+            document.getElementById('quiz-footer-nav')?.classList.remove('hidden');
+            renderActiveQuizQuestion();
+        }
+
+        function retryMissedFromResults() {
+            if (!activeQuiz) return;
+            clearRestTimer();
+            const missedRefs = activeQuiz.questionRefs.filter(ref => {
+                const entry = activeQuiz.answeredMap[ref.questionId];
+                return !entry || !entry.isCorrect;
+            });
+            if (missedRefs.length === 0) return;
+
+            activeQuiz = {
+                mode: activeQuiz.mode,
+                questionRefs: missedRefs,
+                index: 0,
+                answeredMap: {},
+                pendingMultiMap: {},
+                flippedMap: {},
+                shuffledOptionsMap: {},
+                gradedCounter: 0,
+                inRestBreak: false,
+                showingResults: false
+            };
+            document.getElementById('quiz-results-panel')?.classList.add('hidden');
+            document.getElementById('quiz-rest-panel')?.classList.add('hidden');
+            document.getElementById('quiz-question-stage')?.classList.remove('hidden');
+            document.getElementById('quiz-footer-nav')?.classList.remove('hidden');
+            renderActiveQuizQuestion();
         }
 
         // ---------- Helpers ----------
@@ -3623,3 +3987,4 @@ function setImportQuestionType(type) {
     </script>
 </body>
 </html>
+Analysing
