@@ -1155,7 +1155,7 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
                 ? rawHub.selectedChapterIds.filter(id => validChapterIds.has(id))
                 : (activeSubject?.chapters || []).map(c => c.id);
 
-            const validExclusive = new Set(['all', 'multiselect']);
+            const validExclusive = new Set(['all', 'multiselect', 'single']);
             const validCombinable = new Set(['unseen', 'missed', 'learning', 'flagged']);
             let filter = rawHub.filter || 'all';
             let combinableFilters = Array.isArray(rawHub.combinableFilters)
@@ -1164,8 +1164,8 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
 
             if (validCombinable.has(filter) && combinableFilters.length === 0) {
                 combinableFilters = [filter];
-                filter = null;
-            } else if (!validExclusive.has(filter) && combinableFilters.length === 0) {
+                filter = 'all';
+            } else if (!validExclusive.has(filter)) {
                 filter = 'all';
             }
 
@@ -1913,7 +1913,7 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
             if (!subj) return [];
 
             const selectedSet = new Set(appState.hub.selectedChapterIds || []);
-            const exclusiveFilter = appState.hub.filter;
+            const typeFilter = ['all', 'multiselect', 'single'].includes(appState.hub.filter) ? appState.hub.filter : 'all';
             const combinableFilters = Array.isArray(appState.hub.combinableFilters) ? appState.hub.combinableFilters : [];
             const results = [];
 
@@ -1923,22 +1923,24 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
 
                 chap.questions.forEach(q => {
                     const status = q.status || computeQuestionStatus(q);
-                    let match = false;
+                    const isMulti = isMultiSelectQuestion(q);
 
-                    if (exclusiveFilter === 'all') {
-                        match = true;
-                    } else if (exclusiveFilter === 'multiselect') {
-                        match = isMultiSelectQuestion(q);
-                    } else if (combinableFilters.length > 0) {
-                        match = combinableFilters.some(tag => {
+                    let typeMatch = true;
+                    if (typeFilter === 'multiselect') {
+                        typeMatch = isMulti;
+                    } else if (typeFilter === 'single') {
+                        typeMatch = !isMulti;
+                    }
+
+                    let statusMatch = true;
+                    if (combinableFilters.length > 0) {
+                        statusMatch = combinableFilters.some(tag => {
                             if (tag === 'flagged') return Boolean(q.flagged);
                             return status === tag;
                         });
-                    } else {
-                        match = true;
                     }
 
-                    if (match) {
+                    if (typeMatch && statusMatch) {
                         results.push({
                             subjectId: subj.id,
                             subjectName: subj.name,
@@ -1991,27 +1993,15 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
         }
 
         function setHubFilter(filterKey) {
-            if (filterKey === 'all') {
-                appState.hub.filter = 'all';
-                appState.hub.combinableFilters = [];
-            } else if (filterKey === 'multiselect') {
-                if (appState.hub.filter === 'multiselect') {
-                    appState.hub.filter = 'all';
-                } else {
-                    appState.hub.filter = 'multiselect';
-                    appState.hub.combinableFilters = [];
-                }
+            if (filterKey === 'all' || filterKey === 'multiselect' || filterKey === 'single') {
+                appState.hub.filter = filterKey;
             } else {
-                appState.hub.filter = null;
                 const set = new Set(appState.hub.combinableFilters || []);
                 if (set.has(filterKey)) set.delete(filterKey);
                 else set.add(filterKey);
-
-                if (set.size === 0) {
+                appState.hub.combinableFilters = Array.from(set);
+                if (!['all', 'multiselect', 'single'].includes(appState.hub.filter)) {
                     appState.hub.filter = 'all';
-                    appState.hub.combinableFilters = [];
-                } else {
-                    appState.hub.combinableFilters = Array.from(set);
                 }
             }
             saveStateToLocal({ syncGitHub: false });
@@ -2087,23 +2077,27 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
                 {
                     key: 'all',
                     label: 'All Questions',
-                    group: 'Exclusive',
                     activeClass: 'bg-indigo-500/20 text-indigo-100 border-indigo-400/60 ring-1 ring-indigo-400/30 shadow-sm shadow-indigo-950/40',
                     idleClass: 'bg-slate-900/50 text-indigo-300/80 border-slate-800/85 hover:bg-indigo-950/35 hover:text-indigo-200 hover:border-indigo-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>'
                 },
                 {
+                    key: 'single',
+                    label: 'Single-Best Only',
+                    activeClass: 'bg-indigo-500/20 text-indigo-100 border-indigo-400/60 ring-1 ring-indigo-400/30 shadow-sm shadow-indigo-950/40',
+                    idleClass: 'bg-slate-900/50 text-slate-300/85 border-slate-800/85 hover:bg-slate-800/60 hover:text-white hover:border-slate-700',
+                    icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>'
+                },
+                {
                     key: 'multiselect',
                     label: 'Multi-Select Only',
-                    group: 'Exclusive',
                     activeClass: 'bg-teal-500/20 text-teal-100 border-teal-400/60 ring-1 ring-teal-400/30 shadow-sm shadow-teal-950/40',
                     idleClass: 'bg-slate-900/50 text-teal-300/80 border-slate-800/85 hover:bg-teal-950/35 hover:text-teal-200 hover:border-teal-800/60',
-                    icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>'
+                    icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>'
                 },
                 {
                     key: 'unseen',
                     label: 'Unseen',
-                    group: 'Multi',
                     activeClass: 'bg-sky-500/20 text-sky-100 border-sky-400/60 ring-1 ring-sky-400/30 shadow-sm shadow-sky-950/40',
                     idleClass: 'bg-slate-900/50 text-sky-300/80 border-slate-800/85 hover:bg-sky-950/35 hover:text-sky-200 hover:border-sky-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>'
@@ -2111,7 +2105,6 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
                 {
                     key: 'missed',
                     label: 'Missed',
-                    group: 'Multi',
                     activeClass: 'bg-rose-500/20 text-rose-100 border-rose-400/60 ring-1 ring-rose-400/30 shadow-sm shadow-rose-950/40',
                     idleClass: 'bg-slate-900/50 text-rose-300/80 border-slate-800/85 hover:bg-rose-950/35 hover:text-rose-200 hover:border-rose-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>'
@@ -2119,7 +2112,6 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
                 {
                     key: 'learning',
                     label: 'Learning',
-                    group: 'Multi',
                     activeClass: 'bg-amber-500/20 text-amber-100 border-amber-400/60 ring-1 ring-amber-400/30 shadow-sm shadow-amber-950/40',
                     idleClass: 'bg-slate-900/50 text-amber-300/80 border-slate-800/85 hover:bg-amber-950/35 hover:text-amber-200 hover:border-amber-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>'
@@ -2127,7 +2119,6 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
                 {
                     key: 'flagged',
                     label: 'Flagged',
-                    group: 'Multi',
                     activeClass: 'bg-violet-500/20 text-violet-100 border-violet-400/60 ring-1 ring-violet-400/30 shadow-sm shadow-violet-950/40',
                     idleClass: 'bg-slate-900/50 text-violet-300/80 border-slate-800/85 hover:bg-violet-950/35 hover:text-violet-200 hover:border-violet-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path></svg>'
@@ -2135,40 +2126,33 @@ Generate a balanced mix of single-best-answer questions and multi-select questio
             ];
 
             const combinableList = Array.isArray(appState.hub.combinableFilters) ? appState.hub.combinableFilters : [];
+            const activeTypeFilter = ['all', 'multiselect', 'single'].includes(appState.hub.filter) ? appState.hub.filter : 'all';
             const modeHintEl = document.getElementById('hub-filter-mode-hint');
             if (modeHintEl) {
-                if (appState.hub.filter === 'all') {
-                    modeHintEl.textContent = 'Exclusive: All';
-                    modeHintEl.className = 'text-[11px] font-semibold text-indigo-300';
-                } else if (appState.hub.filter === 'multiselect') {
-                    modeHintEl.textContent = 'Exclusive: Multi-Select';
-                    modeHintEl.className = 'text-[11px] font-semibold text-teal-300';
-                } else {
-                    modeHintEl.textContent = `Combined (${combinableList.length} selected)`;
-                    modeHintEl.className = 'text-[11px] font-semibold text-sky-300';
-                }
+                const typeText = activeTypeFilter === 'multiselect'
+                    ? 'Multi-Select Only'
+                    : (activeTypeFilter === 'single' ? 'Single-Best Only' : 'All Types');
+                modeHintEl.textContent = combinableList.length > 0
+                    ? `${typeText} • ${combinableList.length} status/flag`
+                    : typeText;
+                modeHintEl.className = activeTypeFilter === 'multiselect'
+                    ? 'text-[11px] font-semibold text-teal-300'
+                    : 'text-[11px] font-semibold text-indigo-300';
             }
 
             const filtersContainer = document.getElementById('hub-filters-container');
             if (filtersContainer) {
                 filtersContainer.innerHTML = filtersMeta.map((f, index) => {
-                    const active = (f.key === 'all' && appState.hub.filter === 'all')
-                        || (f.key === 'multiselect' && appState.hub.filter === 'multiselect')
-                        || combinableList.includes(f.key);
+                    const active = (f.key === activeTypeFilter) || combinableList.includes(f.key);
 
-                    const divider = index === 2
-                        ? '<div class="my-1 border-t border-slate-800/90 flex items-center justify-between px-1 pt-1"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Combinable Status / Flag Filters</span></div>'
+                    const divider = index === 3
+                        ? '<div class="my-1 border-t border-slate-800/90 flex items-center justify-between px-1 pt-1"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Status &amp; Flag Filters (Combinable)</span></div>'
                         : '';
 
                     return `${divider}
-                        <button type="button" aria-pressed="${active}" onclick="setHubFilter('${f.key}')" class="px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-all border ${active ? f.activeClass : f.idleClass}">
-                            <span class="flex items-center space-x-2 min-w-0">
-                                ${f.icon}
-                                <span class="truncate">${f.label}</span>
-                            </span>
-                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-950/60 border border-slate-800/80 text-slate-400 shrink-0">
-                                ${active ? 'Active' : f.group}
-                            </span>
+                        <button type="button" aria-pressed="${active}" onclick="setHubFilter('${f.key}')" class="px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-start gap-2.5 transition-all border ${active ? f.activeClass : f.idleClass}">
+                            ${f.icon}
+                            <span class="truncate">${f.label}</span>
                         </button>
                     `;
                 }).join('');
