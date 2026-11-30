@@ -2594,6 +2594,7 @@ Generate multi-select questions where 2 to 4 options out of 5 total choices are 
    - No Roman numeral combination options (e.g., I and II only), no All of the above or None of the above, and no absolute terms (always, never, all, none).
 5. Difficulty:
    - Ensure sufficient difficulty of questions, so that individuals unfamiliar with the content cannot guess correct options by way of elimination or nature of the options alone (eg. unrelated biomedical terminology in psychology based questions). Distractors can be similar concepts or adjacent componenets mentioned elsewhere in provided content.
+   - Avoid over-explaining in correct answers to avoid correct options being overtly obvious.
    - Make sure there is a sufficient mix of questions with a range of number of correct answers (2-4) within the output. 
 
 ---
@@ -2608,7 +2609,7 @@ Generate multi-select questions where 2 to 4 options out of 5 total choices are 
 2. Double-Quote Enclosing: Enclose EVERY individual field in double quotes. Properly escape any double quotes inside a field as double-double-quotes.
 3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only. Remove any mention of "the lecture"
 4. Ensure that the output has one item per column, and avoid any output resulting in multiple options in one column that affect output quality. 
-4. Clean Output: Output ONLY valid CSV text inside a single csv code block, with zero conversational filler before or after the block.`;
+5. Clean Output: Output ONLY valid CSV text inside a single csv code block, with zero conversational filler before or after the block.`;
 
 function setImportQuestionType(type) {
             importQuestionType = type === 'multiselect' ? 'multiselect' : 'single';
