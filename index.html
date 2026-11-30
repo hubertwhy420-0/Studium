@@ -2990,7 +2990,7 @@ function setImportQuestionType(type) {
     const typeBadge = document.getElementById('quiz-type-badge');
     if (typeBadge) {
         if (isMulti) {
-            typeBadge.textContent = `MULTI-SELECT (${correctAnswers.length} OF ${(q.options || []).length})`;
+            typeBadge.textContent = `MULTI-SELECT`;
             typeBadge.classList.remove('hidden');
         } else {
             typeBadge.classList.add('hidden');
