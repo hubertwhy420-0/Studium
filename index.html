@@ -2571,7 +2571,7 @@ Before generating any output, internally analyze the source text to extract all 
 ---
 
 ### Part 1: Multi-Select Question Structure & Cognitive Depth
-Generate multi-select questions where 2 to 4 options out of 5 total choices are correct (so at least 1 distractor remains in the distractor columns):
+Generate multi-select questions where **2 or 3 options out of 5 total choices are correct**, paired with **3 or 2 single, distinct distractors** respectively so that every question has exactly 5 standalone choices total:
 
 1. Foundational and Definitional Recall: Concise, focused questions testing multiple diagnostic criteria, clinical signs, anatomical structures, or test findings.
 2. Conceptual and Mechanistic Application: Questions requiring students to identify multiple physiological, biomechanical, or neurophysiological mechanisms.
@@ -2581,34 +2581,36 @@ Generate multi-select questions where 2 to 4 options out of 5 total choices are 
 
 ### Part 2: EBMA Item-Writing & Distractor Quality Rules
 1. Focused Stems (Cover-the-Options Rule):
-   - Every stem must provide complete context followed by a focused lead-in question ending with a question mark (e.g., "Which findings are characteristic of this condition?"), never an incomplete statement ending in a colon.
+- Every stem must provide complete context followed by a focused lead-in question ending with a question mark (e.g., "Which findings are characteristic of this condition?"), never an incomplete statement ending in a colon.
 2. Positive Phrasing (Strict Exception Rule):
-   - Write all lead-in questions positively. Do NOT use negative stems (e.g., Which is NOT..., All of the following EXCEPT...).
-   - Sole Exception: Negative phrasing is permitted ONLY when testing critical patient safety or absolute contraindications, in which case the negative term must be CAPITALIZED.
+- Write all lead-in questions positively. Do NOT use negative stems (e.g., Which is NOT..., All of the following EXCEPT...).
+  - Sole Exception: Negative phrasing is permitted ONLY when testing critical patient safety or absolute contraindications, in which case the negative term must be CAPITALIZED.
 3. 5 Always-Functional, Parallel Alternatives (No Fillers):
-   - Every multi-select question MUST have 5 non-empty, distinct choices total across the Correct Answer and Choice 2..5 columns (for example, 2 to 3 correct answers joined with " | " in Column 2, plus enough unique distractors in Columns 3..6 so that unique correct items + non-empty distractors ALWAYS equal 5 distinct options).
-   - Never leave Choice 2..5 blank ("") in a multi-select row; supply 5 complete, non-empty options for every question so column positions never shift or collapse.
-   - Match all 5 options meticulously in grammatical form, sentence structure, clinical specificity, and word length.
-   - Keep options concise; place all rationale and mechanisms exclusively in Column 7 (Explanation).
+- Every multi-select question MUST contain **5 standalone, single-statement choices total** across Column 2 (the ` | `-separated correct answers) and Columns 3–6 (the individual distractors):
+  - If there are **2** correct answers in Column 2, provide **3** single distractors in Columns 3–5 and **1** additional single distractor in Column 6 (4 distractors total; 2 + 3 = 5 choices—see Part 3 for exact column layout).
+  - Never leave Choice 2..5 blank ("") in a multi-select row; supply complete, non-empty options for every question so column positions never shift or collapse.
+  - Each individual choice (each item separated by ` | ` in Column 2, and each choice in Columns 3–6) must represent **only one single claim, statement, or clinical item**. Never merge two separate statements or claims into one option, and never put ` | ` inside any distractor.
+  - Match all 5 choices meticulously in grammatical form, sentence structure, clinical specificity, and word length.
+  - Keep options concise; place all rationale and mechanisms exclusively in Column 7 (Explanation).
 4. Prohibited Flaws & Test-Wise Cues:
-   - No Roman numeral combination options (e.g., I and II only), no All of the above or None of the above, and no absolute terms (always, never, all, none).
+- No Roman numeral combination options (e.g., I and II only), no All of the above or None of the above, and no absolute terms (always, never, all, none).
 5. Difficulty:
-   - Ensure sufficient difficulty of questions, so that individuals unfamiliar with the content cannot guess correct options by way of elimination or nature of the options alone (eg. unrelated biomedical terminology in psychology based questions). Distractors can be similar concepts or adjacent componenets mentioned elsewhere in provided content.
-   - Avoid over-explaining in correct answers to avoid correct options being overtly obvious.
-   - Make sure there is a sufficient mix of questions with a range of number of correct answers (2-4) within the output. 
+- Ensure sufficient difficulty of questions, so that individuals unfamiliar with the content cannot guess correct options by way of elimination or nature of the options alone (e.g., unrelated biomedical terminology in psychology-based questions). Distractors can be similar concepts or adjacent components mentioned elsewhere in the provided content.
+  - Avoid over-explaining in correct answers to avoid correct options being overtly obvious.
+  - Include a balanced mix of questions with 2 correct answers and 3 correct answers across the output.
 
 ---
 
 ### Part 3: Strict CSV & Plain-Text Formatting Rules
 1. Exact Column Layout (7 Columns): Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation
-   - Always output EXACTLY 7 comma-separated columns per row.
-   - Column 1 (Question): The complete question stem.
-   - Column 2 (Correct Answer): All 2 to 3 correct answers joined with " | " (e.g., "Option A | Option B | Option C"). Do NOT repeat any individual correct answer in Choice 2..5.
-   - Columns 3..6 (Choice 2, Choice 3, Choice 4, Choice 5): Provide non-empty distractors so that total distinct options (items in Column 2 + non-empty items in Columns 3..6) equal 5 choices. If only 2 distractors are needed to reach 5 total options, fill the remaining distractor slots with additional plausible distractors rather than leaving empty commas/quotes.
-   - Column 7 (Explanation): ALWAYS the 7th and final column, containing the clinical/mechanistic explanation. ALWAYS provide an explanation for every question
+- Always output EXACTLY 7 comma-separated columns per row.
+  - Column 1 (Question): The complete question stem.
+  - Column 2 (Correct Answer): Exactly 2 or 3 single correct choices joined ONLY with " | " (e.g., "Statement A | Statement B" or "Statement A | Statement B | Statement C"). Do NOT repeat any individual correct choice in Columns 3–6.
+  - Columns 3..6 (Choice 2, Choice 3, Choice 4, Choice 5): Each column must hold ONE single, standalone distractor choice (never two statements merged together and never containing " | "). Since each row has 2 or 3 correct choices in Column 2, populate Columns 3..6 with single distractors so that (number of ` | `-separated items in Column 2) + (number of non-empty distractor columns in Columns 3..6) equals 5 distinct choices (e.g., 2 correct items in Column 2 + 3 distractors across Columns 3..5 + a 4th distractor in Column 6 if needed, or 3 correct items in Column 2 + 2 distractors in Columns 3..4 + 2 additional distractors in Columns 5..6 so every choice slot is non-empty and every option is strictly one single statement).
+  - Column 7 (Explanation): ALWAYS the 7th and final column, containing the clinical/mechanistic explanation. ALWAYS provide an explanation for every question.
 2. Double-Quote Enclosing: Enclose EVERY individual field in double quotes. Properly escape any double quotes inside a field as double-double-quotes.
-3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only. Remove any mention of "the lecture"
-4. Ensure that the output has one item per column, and avoid any output resulting in multiple options in one column that affect output quality. 
+3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only. Remove any mention of "the lecture".
+4. One Atomic Statement Per Option: Verify before outputting that no single choice in Column 2 or Columns 3..6 fuses two separate statements together, and that ` | ` appears ONLY as a separator between distinct correct answers in Column 2.
 5. Clean Output: Output ONLY valid CSV text inside a single csv code block, with zero conversational filler before or after the block.`;
 
 function setImportQuestionType(type) {
