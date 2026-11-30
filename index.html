@@ -62,10 +62,26 @@
         }
         @keyframes successSweep {
             0% {
-                background-position: -180% 0;
+                background-position: -200% 0;
             }
             100% {
-                background-position: 180% 0;
+                background-position: 200% 0;
+            }
+        }
+        @keyframes successGlintSweep {
+            0% {
+                transform: translateX(-120%) skewX(-18deg);
+                opacity: 0;
+            }
+            25% {
+                opacity: 1;
+            }
+            85% {
+                opacity: 0.9;
+            }
+            100% {
+                transform: translateX(240%) skewX(-18deg);
+                opacity: 0;
             }
         }
         @keyframes incorrectShake {
@@ -96,11 +112,36 @@
             }
         }
         .animate-success-sweep {
-            background-image: linear-gradient(115deg, rgba(16, 185, 129, 0) 20%, rgba(52, 211, 153, 0.28) 50%, rgba(16, 185, 129, 0) 80%) !important;
-            background-size: 220% 100% !important;
-            background-repeat: no-repeat !important;
-            background-position: -180% 0;
-            animation: successSweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards !important;
+            background: linear-gradient(120deg, rgba(16, 185, 129, 0) 0%, rgba(16, 185, 129, 0.24) 50%, rgba(16, 185, 129, 0) 100%);
+            background-size: 200% 100%;
+            animation: successSweep 0.75s cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+        }
+        .glint-host {
+            position: relative;
+            overflow: hidden;
+        }
+        .glint-host::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 46%;
+            pointer-events: none;
+            border-radius: inherit;
+            background: linear-gradient(
+                105deg,
+                rgba(16, 185, 129, 0) 0%,
+                rgba(52, 211, 153, 0.16) 45%,
+                rgba(167, 243, 208, 0.28) 50%,
+                rgba(52, 211, 153, 0.16) 55%,
+                rgba(16, 185, 129, 0) 100%
+            );
+            transform: translateX(-120%) skewX(-18deg);
+            opacity: 0;
+        }
+        .glint-host.animate-success-glint::after {
+            animation: successGlintSweep 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .animate-incorrect-shake {
             animation: incorrectShake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
@@ -194,10 +235,6 @@
             border-color: #6366f1;
             box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
         }
-        .recent-box-item {
-            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, opacity 0.22s ease;
-            will-change: transform;
-        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white relative">
@@ -220,11 +257,14 @@
         </div>
     </div>
 
-    <!-- Direct Question Editor Modal -->
+    <!-- Direct Question Editor Modal (Supports Single-Best & Multi-Select) -->
     <div id="question-editor-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 animate-card-reveal my-8">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 class="text-lg font-bold text-white">Edit Question</h3>
+                <div class="flex items-center space-x-2.5">
+                    <h3 class="text-lg font-bold text-white">Edit Question</h3>
+                    <span id="edit-q-type-badge" class="text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">Single-Best</span>
+                </div>
                 <button type="button" onclick="closeQuestionEditor()" class="text-slate-400 hover:text-white text-sm font-semibold px-2 py-1 rounded-lg hover:bg-slate-800">Close</button>
             </div>
             <div class="space-y-3">
@@ -232,26 +272,30 @@
                     <label for="edit-q-prompt" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Question Prompt</label>
                     <textarea id="edit-q-prompt" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500"></textarea>
                 </div>
-                <div>
-                    <label for="edit-q-correct" class="block text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1.5">Correct Answer</label>
-                    <input type="text" id="edit-q-correct" class="w-full bg-slate-950 border border-emerald-700/60 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <div class="flex items-center justify-between pt-1">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Choices (Check all correct answers)</span>
+                    <span id="edit-q-correct-count" class="text-[11px] font-bold text-emerald-400">1 correct selected</span>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="edit-q-opt-2" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Distractor / Choice 2</label>
-                        <input type="text" id="edit-q-opt-2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                <div class="space-y-2.5">
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" id="edit-q-chk-1" onchange="updateEditorCorrectBadge()" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0" title="Mark Choice 1 as correct">
+                        <input type="text" id="edit-q-opt-1" placeholder="Choice 1 (Primary Answer)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
                     </div>
-                    <div>
-                        <label for="edit-q-opt-3" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Distractor / Choice 3</label>
-                        <input type="text" id="edit-q-opt-3" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" id="edit-q-chk-2" onchange="updateEditorCorrectBadge()" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0" title="Mark Choice 2 as correct">
+                        <input type="text" id="edit-q-opt-2" placeholder="Choice 2" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                     </div>
-                    <div>
-                        <label for="edit-q-opt-4" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Distractor / Choice 4</label>
-                        <input type="text" id="edit-q-opt-4" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" id="edit-q-chk-3" onchange="updateEditorCorrectBadge()" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0" title="Mark Choice 3 as correct">
+                        <input type="text" id="edit-q-opt-3" placeholder="Choice 3" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                     </div>
-                    <div>
-                        <label for="edit-q-opt-5" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Distractor / Choice 5 (Optional)</label>
-                        <input type="text" id="edit-q-opt-5" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" id="edit-q-chk-4" onchange="updateEditorCorrectBadge()" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0" title="Mark Choice 4 as correct">
+                        <input type="text" id="edit-q-opt-4" placeholder="Choice 4" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" id="edit-q-chk-5" onchange="updateEditorCorrectBadge()" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0" title="Mark Choice 5 as correct">
+                        <input type="text" id="edit-q-opt-5" placeholder="Choice 5 (Optional)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
                     </div>
                 </div>
                 <div>
@@ -434,10 +478,13 @@
                         </div>
                     </div>
 
-                    <!-- Mutually Exclusive Single-Row Filters & Question Slider -->
+                    <!-- Filters & Question Slider -->
                     <div class="space-y-5">
                         <div>
-                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Question Filter</label>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Question Filter</label>
+                                <span id="hub-filter-mode-hint" class="text-[11px] font-semibold text-indigo-300">Exclusive: All</span>
+                            </div>
                             <div id="hub-filters-container" class="flex flex-col gap-2 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80"></div>
                         </div>
 
@@ -519,9 +566,25 @@
         <div id="tab-import" class="tab-content max-w-4xl mx-auto space-y-6 w-full">
             <!-- CSV Import Studio -->
             <div class="bg-slate-900 rounded-2xl border border-slate-800 p-6 sm:p-8 shadow-xl space-y-6">
-                <div class="border-b border-slate-800 pb-4">
-                    <h2 class="text-xl font-bold text-white">Import Questions (CSV / Text)</h2>
-                    <p class="text-xs text-slate-400 mt-1">Format: <code class="text-indigo-300 bg-slate-950 px-1.5 py-0.5 rounded">Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation</code> (supports up to 5 MCQ choices)</p>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Import Questions (CSV / Text)</h2>
+                        <p id="import-format-hint" class="text-xs text-slate-400 mt-1">
+                            Format: <code class="text-indigo-300 bg-slate-950 px-1.5 py-0.5 rounded">Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation</code>
+                        </p>
+                    </div>
+
+                    <!-- Single-Best vs Multi-Select Toggle -->
+                    <div class="inline-flex items-center p-1 rounded-xl bg-slate-950 border border-slate-800 self-start sm:self-auto shrink-0" role="group" aria-label="Import Question Type">
+                        <button type="button" id="import-type-single-btn" onclick="setImportQuestionType('single')" class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center space-x-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span>Single-Best</span>
+                        </button>
+                        <button type="button" id="import-type-multi-btn" onclick="setImportQuestionType('multiselect')" class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center space-x-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                            <span>Multi-Select</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -569,7 +632,7 @@
                             <span id="ai-prompt-collapse-label">Collapse</span>
                         </button>
                         <button type="button" onclick="copyAIPrompt()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center space-x-1.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
                             <span>Copy Prompt</span>
                         </button>
                     </div>
@@ -577,7 +640,7 @@
                 <div id="ai-prompt-body" class="transition-all duration-200">
                     <pre id="ai-prompt-template" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 font-mono whitespace-pre-wrap leading-relaxed overflow-x-auto">Act as an expert musculoskeletal physiotherapy and health sciences educator specializing in psychometric assessment. Read the provided reference material and generate high-quality, exam-style review questions formatted strictly as a CSV block.
 
-Your questions must mirror the exact tone, clinical precision, and structure of standard 5-option single-best-answer medical/physiotherapy board exams, adhering strictly to both EBMA (European Board of Medical Assessors) item-writing guidelines and the rules below.
+Your questions must mirror the exact tone, clinical precision, and structure of standard 5-option medical/physiotherapy board exams, adhering strictly to both EBMA (European Board of Medical Assessors) item-writing guidelines and the rules below.
 
 ---
 
@@ -587,40 +650,36 @@ Before generating any output, internally analyze the source text to extract all 
 ---
 
 ### Part 1: Cognitive Depth & Question Style Distribution
-Generate a balanced mix of basic foundational recall and higher-order, concept-challenging clinical reasoning questions across four distinct formats (all using 5 single-best-answer options):
+Generate a balanced mix of single-best-answer questions and multi-select questions (2 to 5 correct options out of 5 total choices) across foundational recall and higher-order clinical reasoning:
 
-1. Foundational and Definitional Recall: Concise, focused questions testing essential terminology, anatomical/biomechanical principles, grading scales, or special tests (e.g., Which position represents the loose-packed position of the tibiofemoral joint? or Which description corresponds to a Maitland Grade III mobilisation?).
-2. Conceptual and Mechanistic Application: Questions requiring students to apply underlying physiological, biomechanical, or neurophysiological mechanisms rather than rote memorization (e.g., Which statement best reflects the mechanisms underlying the effects of manual therapy? or applying the concave-convex rule to a specific joint restriction).
-3. Procedural and Chronological Sequencing: Questions testing the exact sequence of phases, clinical steps, or assessment priorities (e.g., What is the correct sequence of the three phases of a plyometric movement? or Which assessment should take priority before commencing routine exercise?).
-4. Clinical Reasoning and Differential Vignettes: Brief, realistic patient scenarios describing symptom behavior, irritability, aggravating/easing factors, and physical examination findings, asking for the most likely diagnosis, pathoanatomical source, or optimal initial management/exercise prescription. (Note: Base vignettes strictly on generalizable clinical principles present in the reference text; do not test isolated trivia from specific one-off case studies unless presented as standard clinical patterns.)
+1. Foundational and Definitional Recall: Concise, focused questions testing essential terminology, anatomical/biomechanical principles, grading scales, or special tests.
+2. Conceptual and Mechanistic Application: Questions requiring students to apply underlying physiological, biomechanical, or neurophysiological mechanisms rather than rote memorization.
+3. Procedural and Chronological Sequencing: Questions testing the exact sequence of phases, clinical steps, or assessment priorities.
+4. Clinical Reasoning and Differential Vignettes: Brief, realistic patient scenarios describing symptom behavior, irritability, aggravating/easing factors, and physical examination findings.
 
 ---
 
 ### Part 2: EBMA Item-Writing & Distractor Quality Rules
 1. Focused Stems (Cover-the-Options Rule):
    - Every stem must provide complete context followed by a focused lead-in question ending with a question mark, never an incomplete statement ending in a colon.
-   - A knowledgeable student must be able to formulate the answer before looking at the options. Strictly avoid unfocused, stemless questions (e.g., Which of the following statements is true?).
 2. Positive Phrasing (Strict Exception Rule):
    - Write all lead-in questions positively. Do NOT use negative stems (e.g., Which is NOT..., All of the following EXCEPT...).
-   - Sole Exception: Negative phrasing is permitted ONLY when testing critical patient safety or absolute contraindications, in which case the negative term must be CAPITALIZED (e.g., Which intervention is CONTRAINDICATED in this presentation?).
+   - Sole Exception: Negative phrasing is permitted ONLY when testing critical patient safety or absolute contraindications, in which case the negative term must be CAPITALIZED.
 3. 5 Always-Functional, Parallel Alternatives (No Fillers):
-   - Every question MUST have 1 Correct Answer and 4 plausible, functional distractors (Choice 2, Choice 3, Choice 4, Choice 5). Never leave Choice 5 blank.
-   - Match all 5 options meticulously in grammatical form, sentence structure, clinical specificity, and word length. Never allow the correct answer to stand out by being noticeably longer or more detailed.
-   - Construct distractors from neighboring concepts, valid treatments/tests for different conditions, common student misconceptions, or incorrect biomechanical directions—never absurd or overtly false fillers.
+   - Every question MUST have 5 plausible, functional choices total.
+   - Match all 5 options meticulously in grammatical form, sentence structure, clinical specificity, and word length.
    - Keep options concise; place all rationale and mechanisms exclusively in the Explanation column.
 4. Prohibited Flaws & Test-Wise Cues:
-   - No Repeated Elements / Combinations: Do NOT use Roman numeral combination options (e.g., I and II only) or repeat identical phrases across options that allow guessing via logical convergence.
-   - No Aggregators: Never use All of the above or None of the above.
-   - No Vague or Absolute Terms: Avoid vague frequency terms (usually, commonly, rarely) and absolute terms (always, never, all, none) in the options or lead-in.
-   - No Lexical Cueing: Do not repeat unique keywords from the stem exclusively in the correct answer.
-   - Mutually Exclusive: Ensure zero conceptual, anatomical, or numerical overlap between any of the 5 choices.
+   - No Roman numeral combination options (e.g., I and II only), no All of the above or None of the above, and no absolute terms (always, never, all, none).
 
 ---
 
 ### Part 3: Strict CSV & Plain-Text Formatting Rules
-1. Exact Column Headers: Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation
+1. Exact Column Headers: Type,Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation
+   - Set Type to "single" for single-best-answer questions (1 correct answer in Correct Answer, and 4 distractors in Choice 2..5).
+   - Set Type to "multiselect" for multi-select questions (2 to 5 correct answers joined with " | " in Correct Answer, and remaining distractors in Choice 2..5 so all 5 unique options are represented).
 2. Double-Quote Enclosing: Enclose EVERY individual field in double quotes. Properly escape any double quotes inside a field as double-double-quotes.
-3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g.,[cite: 1], [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only.
+3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only.
 4. Clean Output: Output ONLY valid CSV text inside a single csv code block, with zero conversational filler before or after the block.</pre>
                 </div>
             </div>
@@ -661,9 +720,10 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 <!-- Quiz Top Bar -->
                 <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
                     <div class="space-y-1">
-                        <div class="flex items-center space-x-2.5">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span id="quiz-progress-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-indigo-950/80 text-indigo-300 border border-indigo-500/30">Question 1 / 1</span>
                             <span id="quiz-status-pill" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">Unseen</span>
+                            <span id="quiz-type-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-lg bg-teal-950/80 text-teal-300 border border-teal-500/40">MULTI-SELECT</span>
                         </div>
                         <p id="quiz-chapter-label" class="text-xs text-slate-400">Subject • Chapter</p>
                     </div>
@@ -683,16 +743,51 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     </div>
                 </div>
 
+                <!-- Session Progress Bar (MCQ & Flashcard Modes) -->
+                <div id="quiz-session-progress-wrap" class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-semibold">
+                        <span id="quiz-progress-summary-text" class="text-slate-400">0 of 1 answered • 0% session progress</span>
+                        <div class="flex items-center space-x-3">
+                            <span id="quiz-score-correct-text" class="text-emerald-400">0 Correct</span>
+                            <span id="quiz-score-missed-text" class="text-rose-400">0 Missed</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800/90 flex">
+                        <div id="quiz-progress-bar-correct" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                        <div id="quiz-progress-bar-missed" class="h-full bg-rose-500 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
                 <!-- Question Stage -->
                 <div id="quiz-question-stage" class="space-y-5 animate-card-reveal">
+                    <!-- Multi-Select Instruction Banner -->
+                    <div id="multiselect-instruction-banner" class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-teal-950/50 border border-teal-500/35 text-xs">
+                        <span class="font-bold text-teal-300 flex items-center space-x-1.5">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span id="multiselect-instruction-text">Select ALL correct options</span>
+                        </span>
+                        <span id="multiselect-selected-counter" class="font-bold text-slate-200 bg-slate-900/90 px-2.5 py-0.5 rounded-lg border border-slate-700">0 selected</span>
+                    </div>
+
                     <h3 id="quiz-question-text" class="text-lg sm:text-xl font-bold text-white leading-relaxed"></h3>
 
                     <!-- MCQ Options Container -->
                     <div id="quiz-mcq-container" class="space-y-2.5"></div>
 
+                    <!-- Multi-Select Confirm / Clear Action Bar -->
+                    <div id="multiselect-confirm-bar" class="hidden flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <button type="button" id="btn-clear-multiselect" onclick="clearMultiSelectChoices()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 text-xs font-semibold border border-slate-700">
+                            Clear Selection
+                        </button>
+                        <button type="button" id="btn-confirm-multiselect" onclick="confirmMultiSelectAnswer()" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-40 disabled:pointer-events-none text-white text-sm font-bold shadow-lg shadow-teal-950/60 flex items-center space-x-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Confirm Selection</span>
+                        </button>
+                    </div>
+
                     <!-- Unified Taller Flashcard Container -->
                     <div id="quiz-flashcard-container" class="hidden">
-                        <div id="flashcard-surface" onclick="flipActiveFlashcard()" role="button" tabindex="0" aria-label="Flashcard surface, click to flip" class="cursor-pointer select-none bg-slate-950/90 hover:bg-slate-950 border border-slate-700/80 hover:border-indigo-500/45 rounded-2xl min-h-[380px] sm:min-h-[440px] flex flex-col justify-between transition-all shadow-inner overflow-hidden">
+                        <div id="flashcard-surface" onclick="flipActiveFlashcard()" role="button" tabindex="0" aria-label="Flashcard surface, click to flip" class="glint-host cursor-pointer select-none bg-slate-950/90 hover:bg-slate-950 border border-slate-700/80 hover:border-indigo-500/45 rounded-2xl min-h-[380px] sm:min-h-[440px] flex flex-col justify-between transition-all shadow-inner overflow-hidden">
                             <!-- Top Card Meta Header -->
                             <div id="flashcard-top-bar" class="px-6 pt-5 pb-3 flex items-center justify-between gap-3 border-b border-slate-900/90 min-h-[44px]">
                                 <span id="flashcard-side-label" class="hidden text-[11px] font-bold uppercase tracking-widest text-emerald-400 flex items-center space-x-2">
@@ -709,11 +804,18 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                                     <p id="flashcard-hint-text" class="text-xs font-medium text-slate-400 tracking-wide">Click to reveal answer</p>
                                 </div>
 
-                                <!-- Back View (Answer + Explanation inside the card) -->
+                                <!-- Back View (Single or Multi-Select Answer + Explanation inside the card) -->
                                 <div id="flashcard-back-content" class="hidden max-w-2xl w-full space-y-5">
-                                    <div class="space-y-2">
+                                    <div id="flashcard-single-answer-wrap" class="space-y-2">
                                         <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-400 block">Correct Answer</span>
                                         <p id="flashcard-answer-text" class="text-lg sm:text-2xl font-bold text-emerald-300 leading-relaxed"></p>
+                                    </div>
+
+                                    <div id="flashcard-multi-answer-wrap" class="hidden space-y-2.5 text-left">
+                                        <div class="flex items-center justify-between">
+                                            <span id="flashcard-multi-heading" class="text-[11px] font-bold uppercase tracking-widest text-emerald-400">Correct Answers</span>
+                                        </div>
+                                        <ul id="flashcard-multi-answer-list" class="space-y-2"></ul>
                                     </div>
 
                                     <div id="flashcard-explanation-divider" class="w-16 h-px bg-slate-800 mx-auto"></div>
@@ -748,24 +850,9 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     </div>
                 </div>
 
-                <!-- Session Progress Bar & Full-Width Centered Recent Questions Strip (MCQ & Flashcards) -->
-                <div id="quiz-bottom-progress-wrap" class="pt-4 border-t border-slate-800/80 space-y-3">
-                    <div class="flex items-center justify-between text-xs">
-                        <span id="quiz-progress-summary" class="font-semibold text-slate-300">0 / 0 graded</span>
-                        <span id="quiz-progress-pct" class="font-bold text-indigo-400">0%</span>
-                    </div>
-                    <div class="w-full h-2.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
-                        <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-indigo-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                    <div class="w-full py-2 px-2 rounded-xl bg-slate-950/75 border border-slate-800/80 overflow-hidden">
-                        <div id="quiz-recent-row" class="w-full flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap" aria-label="Recent and upcoming questions"></div>
-                    </div>
-                </div>
-
                 <!-- Quiz Footer Navigation -->
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
                     <button type="button" id="quiz-prev-btn" onclick="prevQuizQuestion()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-sm font-semibold shrink-0">Previous</button>
-                    <div class="hidden" id="quiz-dots-indicator"></div>
                     <button type="button" id="quiz-next-btn" onclick="nextQuizQuestion()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-950/60 shrink-0">Next Question</button>
                 </div>
             </div>
@@ -795,6 +882,7 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             subjectId: null,
             selectedChapterIds: [],
             filter: 'all',
+            combinableFilters: [],
             sliderCount: 0,
             mode: 'mcq'
         };
@@ -807,7 +895,8 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
 
         let selectedSubjectId = null;
         let editingQuestionCtx = null; // { subjectId, chapterId, questionId }
-        let activeQuiz = null; // { mode, questionRefs, index, answeredMap, flippedMap }
+        let activeQuiz = null; // { mode, questionRefs, index, answeredMap, pendingMultiMap, flippedMap, shuffledOptionsMap }
+        let importQuestionType = 'single'; // 'single' | 'multiselect'
         let ghRemoteSha = null;
         let ghSyncTimer = null;
         let ghSyncActive = false;
@@ -836,7 +925,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 t += 0.011;
                 ctx.clearRect(0, 0, width, height);
 
-                // Subtle ambient indigo/violet aura drift
                 const g1x = width * (0.25 + 0.14 * Math.sin(t * 0.45));
                 const g1y = height * (0.28 + 0.12 * Math.cos(t * 0.35));
                 const grad1 = ctx.createRadialGradient(g1x, g1y, 20, g1x, g1y, Math.max(width, height) * 0.45);
@@ -858,7 +946,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 ctx.strokeStyle = 'rgba(129, 140, 248, 0.095)';
                 ctx.lineWidth = 1;
 
-                // Vertical undulating columns
                 for (let x = 0; x <= width + spacing; x += spacing) {
                     ctx.beginPath();
                     for (let y = 0; y <= height + spacing; y += 24) {
@@ -870,7 +957,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     ctx.stroke();
                 }
 
-                // Horizontal undulating rows + subtle node highlights
                 for (let y = 0; y <= height + spacing; y += spacing) {
                     ctx.beginPath();
                     for (let x = 0; x <= width + spacing; x += 24) {
@@ -882,7 +968,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     ctx.stroke();
                 }
 
-                // Soft glowing nodes on a subset of intersections
                 for (let x = spacing; x < width; x += spacing * 2) {
                     for (let y = spacing; y < height; y += spacing * 2) {
                         const waveX = Math.sin(x * 0.007 + y * 0.005 + t) * 7.5;
@@ -950,7 +1035,22 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             };
         }
 
-        // ---------- State Normalization & Local Persistence ----------
+        // ---------- Multi-Select Helpers & State Normalization ----------
+        function getQuestionCorrectAnswers(q) {
+            if (!q || typeof q !== 'object') return [];
+            if (Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0) {
+                return q.correctAnswers.map(a => String(a ?? '').trim()).filter(Boolean);
+            }
+            const single = String(q.correctAnswer ?? '').trim();
+            return single ? [single] : [];
+        }
+
+        function isMultiSelectQuestion(q) {
+            if (!q || typeof q !== 'object') return false;
+            const answers = getQuestionCorrectAnswers(q);
+            return q.type === 'multiselect' || answers.length > 1;
+        }
+
         function computeQuestionStatus(q, settings = appState.settings) {
             const learningReq = Math.max(1, parseInt(settings?.learningThreshold, 10) || 1);
             const masteredReq = Math.max(learningReq, parseInt(settings?.masteredThreshold, 10) || 2);
@@ -968,19 +1068,43 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
         function normalizeQuestion(rawQ, idx = 0) {
             const rawOpts = Array.isArray(rawQ.options) ? rawQ.options : (Array.isArray(rawQ.choices) ? rawQ.choices : []);
             const cleanedOpts = rawOpts.map(o => String(o ?? '').trim()).filter(Boolean);
-            const correctAnswer = String(rawQ.correctAnswer ?? cleanedOpts[0] ?? '').trim();
-            const mergedOptions = cleanedOpts.length > 0
-                ? [...cleanedOpts]
-                : (correctAnswer ? [correctAnswer] : []);
 
-            if (correctAnswer && !mergedOptions.includes(correctAnswer)) {
-                mergedOptions.unshift(correctAnswer);
+            let correctAnswers = [];
+            if (Array.isArray(rawQ.correctAnswers) && rawQ.correctAnswers.length > 0) {
+                rawQ.correctAnswers.forEach(a => {
+                    const clean = String(a ?? '').trim();
+                    if (clean && !correctAnswers.includes(clean)) correctAnswers.push(clean);
+                });
+            } else if (typeof rawQ.correctAnswer === 'string' && rawQ.correctAnswer.trim()) {
+                const rawAns = rawQ.correctAnswer.trim();
+                if (rawQ.type === 'multiselect' && rawAns.includes('|')) {
+                    rawAns.split('|').forEach(part => {
+                        const clean = part.trim();
+                        if (clean && !correctAnswers.includes(clean)) correctAnswers.push(clean);
+                    });
+                } else {
+                    correctAnswers = [rawAns];
+                }
+            } else if (cleanedOpts[0]) {
+                correctAnswers = [cleanedOpts[0]];
             }
 
-            const q = {
+            const correctAnswer = correctAnswers[0] || '';
+            const mergedOptions = cleanedOpts.length > 0 ? [...cleanedOpts] : [...correctAnswers];
+            correctAnswers.forEach(ans => {
+                if (ans && !mergedOptions.includes(ans)) {
+                    mergedOptions.unshift(ans);
+                }
+            });
+
+            const qType = (rawQ.type === 'multiselect' || correctAnswers.length > 1) ? 'multiselect' : 'single';
+
+            return {
                 id: String(rawQ.id || `q-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`),
+                type: qType,
                 question: String(rawQ.question ?? rawQ.prompt ?? '').trim(),
                 correctAnswer,
+                correctAnswers,
                 options: mergedOptions,
                 explanation: String(rawQ.explanation ?? '').trim(),
                 shown: Boolean(rawQ.shown ?? ((parseInt(rawQ.seenCount ?? rawQ.attempts, 10) || 0) > 0)),
@@ -990,7 +1114,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 status: rawQ.status || 'unseen',
                 flagged: Boolean(rawQ.flagged)
             };
-            return q;
         }
 
         function normalizeState(raw) {
@@ -1032,18 +1155,29 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 ? rawHub.selectedChapterIds.filter(id => validChapterIds.has(id))
                 : (activeSubject?.chapters || []).map(c => c.id);
 
-            const validFilters = new Set(['all', 'unseen', 'missed', 'learning', 'flagged']);
-            const filter = validFilters.has(rawHub.filter) ? rawHub.filter : 'all';
+            const validExclusive = new Set(['all', 'multiselect']);
+            const validCombinable = new Set(['unseen', 'missed', 'learning', 'flagged']);
+            let filter = rawHub.filter || 'all';
+            let combinableFilters = Array.isArray(rawHub.combinableFilters)
+                ? rawHub.combinableFilters.filter(k => validCombinable.has(k))
+                : [];
+
+            if (validCombinable.has(filter) && combinableFilters.length === 0) {
+                combinableFilters = [filter];
+                filter = null;
+            } else if (!validExclusive.has(filter) && combinableFilters.length === 0) {
+                filter = 'all';
+            }
+
             const mode = rawHub.mode === 'flashcard' ? 'flashcard' : 'mcq';
             const sliderCount = Math.max(0, parseInt(rawHub.sliderCount, 10) || 0);
 
             const normalized = {
                 subjects,
                 settings: { learningThreshold, masteredThreshold },
-                hub: { subjectId, selectedChapterIds, filter, sliderCount, mode }
+                hub: { subjectId, selectedChapterIds, filter, combinableFilters, sliderCount, mode }
             };
 
-            // Recompute status consistently under active settings
             normalized.subjects.forEach(s => {
                 s.chapters.forEach(c => {
                     c.questions.forEach(q => {
@@ -1100,13 +1234,19 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             const correct = parseInt(q.correctCount, 10) || 0;
             const wrong = parseInt(q.wrongCount, 10) || 0;
             const status = q.status || computeQuestionStatus(q, appState.settings);
+            const answers = getQuestionCorrectAnswers(q);
+            const isMulti = isMultiSelectQuestion(q);
             const rec = {
                 id: q.id,
                 q: q.question,
-                a: q.correctAnswer,
+                a: answers[0] || q.correctAnswer || '',
                 o: [...(q.options || [])],
                 st: status
             };
+            if (isMulti) {
+                rec.t = 'ms';
+                rec.aa = [...answers];
+            }
             if (q.explanation) rec.exp = q.explanation;
             if (seen > 0) rec.n = seen;
             if (correct > 0) rec.c = correct;
@@ -1131,16 +1271,22 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
 
         function expandCompactQuestionRecord(rawQ, idx = 0) {
             if (!rawQ || typeof rawQ !== 'object') return normalizeQuestion({}, idx);
-            if ('question' in rawQ || 'prompt' in rawQ || 'correctAnswer' in rawQ) {
+            if ('question' in rawQ || 'prompt' in rawQ || 'correctAnswer' in rawQ || 'correctAnswers' in rawQ) {
                 return normalizeQuestion(rawQ, idx);
             }
             const seen = parseInt(rawQ.n ?? rawQ.seenCount, 10) || 0;
             const correct = parseInt(rawQ.c ?? rawQ.correctCount, 10) || 0;
             const wrong = parseInt(rawQ.w ?? rawQ.wrongCount, 10) || 0;
+            const answers = Array.isArray(rawQ.aa) && rawQ.aa.length > 0
+                ? rawQ.aa
+                : (rawQ.a ? [rawQ.a] : []);
+            const isMulti = rawQ.t === 'ms' || answers.length > 1;
             return normalizeQuestion({
                 id: rawQ.id,
+                type: isMulti ? 'multiselect' : 'single',
                 question: rawQ.q ?? '',
-                correctAnswer: rawQ.a ?? '',
+                correctAnswer: answers[0] ?? rawQ.a ?? '',
+                correctAnswers: answers,
                 options: Array.isArray(rawQ.o) ? rawQ.o : [],
                 explanation: rawQ.exp ?? '',
                 shown: seen > 0 || Boolean(rawQ.sh),
@@ -1256,7 +1402,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     return true;
                 }
 
-                // One-time migration from legacy localStorage blob if present
                 const legacyRaw = localStorage.getItem(STORAGE_KEY);
                 if (legacyRaw) {
                     const parsedLegacy = JSON.parse(legacyRaw);
@@ -1540,10 +1685,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     updateGitHubSyncBadge('Remote file has no content.');
                     return false;
                 }
-                if (!decodedStr.trim()) {
-                    updateGitHubSyncBadge('Decoded remote content empty.');
-                    return false;
-                }
                 const remotePayload = JSON.parse(decodedStr);
                 const pulledSubjects = normalizeCompactBankData(remotePayload);
                 appState = normalizeState({
@@ -1602,7 +1743,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
         }
 
         async function executeSingleGitHubPush(token, url, isQuizUpdate = false) {
-            // Always ensure we have the current blob SHA right before PUT
             if (!ghRemoteSha) {
                 await fetchLatestRemoteSha(token, url);
             }
@@ -1644,7 +1784,6 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
 
             let attempt = await sendPut(ghRemoteSha);
 
-            // If GitHub reports a SHA conflict (409/422 or 'does not match'), refresh SHA and retry once silently
             const isShaConflict = !attempt.putRes.ok && (
                 attempt.putRes.status === 409 ||
                 attempt.putRes.status === 422 ||
@@ -1774,7 +1913,8 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             if (!subj) return [];
 
             const selectedSet = new Set(appState.hub.selectedChapterIds || []);
-            const filter = appState.hub.filter || 'all';
+            const exclusiveFilter = appState.hub.filter;
+            const combinableFilters = Array.isArray(appState.hub.combinableFilters) ? appState.hub.combinableFilters : [];
             const results = [];
 
             subj.chapters.forEach(chap => {
@@ -1784,11 +1924,19 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 chap.questions.forEach(q => {
                     const status = q.status || computeQuestionStatus(q);
                     let match = false;
-                    if (filter === 'all') match = true;
-                    else if (filter === 'unseen') match = status === 'unseen';
-                    else if (filter === 'missed') match = status === 'missed';
-                    else if (filter === 'learning') match = status === 'learning';
-                    else if (filter === 'flagged') match = Boolean(q.flagged);
+
+                    if (exclusiveFilter === 'all') {
+                        match = true;
+                    } else if (exclusiveFilter === 'multiselect') {
+                        match = isMultiSelectQuestion(q);
+                    } else if (combinableFilters.length > 0) {
+                        match = combinableFilters.some(tag => {
+                            if (tag === 'flagged') return Boolean(q.flagged);
+                            return status === tag;
+                        });
+                    } else {
+                        match = true;
+                    }
 
                     if (match) {
                         results.push({
@@ -1843,7 +1991,29 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
         }
 
         function setHubFilter(filterKey) {
-            appState.hub.filter = filterKey;
+            if (filterKey === 'all') {
+                appState.hub.filter = 'all';
+                appState.hub.combinableFilters = [];
+            } else if (filterKey === 'multiselect') {
+                if (appState.hub.filter === 'multiselect') {
+                    appState.hub.filter = 'all';
+                } else {
+                    appState.hub.filter = 'multiselect';
+                    appState.hub.combinableFilters = [];
+                }
+            } else {
+                appState.hub.filter = null;
+                const set = new Set(appState.hub.combinableFilters || []);
+                if (set.has(filterKey)) set.delete(filterKey);
+                else set.add(filterKey);
+
+                if (set.size === 0) {
+                    appState.hub.filter = 'all';
+                    appState.hub.combinableFilters = [];
+                } else {
+                    appState.hub.combinableFilters = Array.from(set);
+                }
+            }
             saveStateToLocal({ syncGitHub: false });
             renderHub();
             const filtersEl = document.getElementById('hub-filters-container');
@@ -1913,18 +2083,27 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 }).join('');
             }
 
-            // Question Filters with Distinct Status Colors & Icons
             const filtersMeta = [
                 {
                     key: 'all',
                     label: 'All Questions',
+                    group: 'Exclusive',
                     activeClass: 'bg-indigo-500/20 text-indigo-100 border-indigo-400/60 ring-1 ring-indigo-400/30 shadow-sm shadow-indigo-950/40',
                     idleClass: 'bg-slate-900/50 text-indigo-300/80 border-slate-800/85 hover:bg-indigo-950/35 hover:text-indigo-200 hover:border-indigo-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>'
                 },
                 {
+                    key: 'multiselect',
+                    label: 'Multi-Select Only',
+                    group: 'Exclusive',
+                    activeClass: 'bg-teal-500/20 text-teal-100 border-teal-400/60 ring-1 ring-teal-400/30 shadow-sm shadow-teal-950/40',
+                    idleClass: 'bg-slate-900/50 text-teal-300/80 border-slate-800/85 hover:bg-teal-950/35 hover:text-teal-200 hover:border-teal-800/60',
+                    icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>'
+                },
+                {
                     key: 'unseen',
                     label: 'Unseen',
+                    group: 'Multi',
                     activeClass: 'bg-sky-500/20 text-sky-100 border-sky-400/60 ring-1 ring-sky-400/30 shadow-sm shadow-sky-950/40',
                     idleClass: 'bg-slate-900/50 text-sky-300/80 border-slate-800/85 hover:bg-sky-950/35 hover:text-sky-200 hover:border-sky-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>'
@@ -1932,6 +2111,7 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 {
                     key: 'missed',
                     label: 'Missed',
+                    group: 'Multi',
                     activeClass: 'bg-rose-500/20 text-rose-100 border-rose-400/60 ring-1 ring-rose-400/30 shadow-sm shadow-rose-950/40',
                     idleClass: 'bg-slate-900/50 text-rose-300/80 border-slate-800/85 hover:bg-rose-950/35 hover:text-rose-200 hover:border-rose-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>'
@@ -1939,6 +2119,7 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 {
                     key: 'learning',
                     label: 'Learning',
+                    group: 'Multi',
                     activeClass: 'bg-amber-500/20 text-amber-100 border-amber-400/60 ring-1 ring-amber-400/30 shadow-sm shadow-amber-950/40',
                     idleClass: 'bg-slate-900/50 text-amber-300/80 border-slate-800/85 hover:bg-amber-950/35 hover:text-amber-200 hover:border-amber-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>'
@@ -1946,20 +2127,48 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 {
                     key: 'flagged',
                     label: 'Flagged',
+                    group: 'Multi',
                     activeClass: 'bg-violet-500/20 text-violet-100 border-violet-400/60 ring-1 ring-violet-400/30 shadow-sm shadow-violet-950/40',
                     idleClass: 'bg-slate-900/50 text-violet-300/80 border-slate-800/85 hover:bg-violet-950/35 hover:text-violet-200 hover:border-violet-800/60',
                     icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path></svg>'
                 }
             ];
 
+            const combinableList = Array.isArray(appState.hub.combinableFilters) ? appState.hub.combinableFilters : [];
+            const modeHintEl = document.getElementById('hub-filter-mode-hint');
+            if (modeHintEl) {
+                if (appState.hub.filter === 'all') {
+                    modeHintEl.textContent = 'Exclusive: All';
+                    modeHintEl.className = 'text-[11px] font-semibold text-indigo-300';
+                } else if (appState.hub.filter === 'multiselect') {
+                    modeHintEl.textContent = 'Exclusive: Multi-Select';
+                    modeHintEl.className = 'text-[11px] font-semibold text-teal-300';
+                } else {
+                    modeHintEl.textContent = `Combined (${combinableList.length} selected)`;
+                    modeHintEl.className = 'text-[11px] font-semibold text-sky-300';
+                }
+            }
+
             const filtersContainer = document.getElementById('hub-filters-container');
             if (filtersContainer) {
-                filtersContainer.innerHTML = filtersMeta.map(f => {
-                    const active = appState.hub.filter === f.key;
-                    return `
-                        <button type="button" onclick="setHubFilter('${f.key}')" class="px-3 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-2 transition-all border ${active ? f.activeClass : f.idleClass}">
-                            ${f.icon}
-                            <span class="truncate">${f.label}</span>
+                filtersContainer.innerHTML = filtersMeta.map((f, index) => {
+                    const active = (f.key === 'all' && appState.hub.filter === 'all')
+                        || (f.key === 'multiselect' && appState.hub.filter === 'multiselect')
+                        || combinableList.includes(f.key);
+
+                    const divider = index === 2
+                        ? '<div class="my-1 border-t border-slate-800/90 flex items-center justify-between px-1 pt-1"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Combinable Status / Flag Filters</span></div>'
+                        : '';
+
+                    return `${divider}
+                        <button type="button" aria-pressed="${active}" onclick="setHubFilter('${f.key}')" class="px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-all border ${active ? f.activeClass : f.idleClass}">
+                            <span class="flex items-center space-x-2 min-w-0">
+                                ${f.icon}
+                                <span class="truncate">${f.label}</span>
+                            </span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-950/60 border border-slate-800/80 text-slate-400 shrink-0">
+                                ${active ? 'Active' : f.group}
+                            </span>
                         </button>
                     `;
                 }).join('');
@@ -2173,6 +2382,8 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 const cMastered = chap.questions.filter(q => (q.status || computeQuestionStatus(q)) === 'mastered').length;
                 const qRows = chap.questions.map((q, qIdx) => {
                     const st = q.status || computeQuestionStatus(q);
+                    const isMulti = isMultiSelectQuestion(q);
+                    const answers = getQuestionCorrectAnswers(q);
                     const statusBadgeClass = {
                         mastered: 'bg-emerald-950/80 text-emerald-300 border-emerald-800',
                         learning: 'bg-amber-950/80 text-amber-300 border-amber-800',
@@ -2186,10 +2397,11 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-[11px] font-bold text-slate-500">#${qIdx + 1}</span>
                                     <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${statusBadgeClass}">${st}</span>
+                                    ${isMulti ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-teal-950/80 text-teal-300 border border-teal-700/70">Multi-Select (${answers.length})</span>` : ''}
                                     ${q.flagged ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-indigo-950 text-indigo-300 border border-indigo-700">Flagged</span>' : ''}
                                 </div>
                                 <p class="text-sm font-medium text-slate-100 leading-snug">${escapeHtml(q.question)}</p>
-                                <p class="text-xs text-emerald-400/90 truncate">Answer: ${escapeHtml(q.correctAnswer)}</p>
+                                <p class="text-xs text-emerald-400/90 truncate">Answer${answers.length > 1 ? 's' : ''}: ${escapeHtml(answers.join(' | '))}</p>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" onclick="openQuestionEditor('${subj.id}', '${chap.id}', '${q.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white text-xs font-semibold">Edit</button>
@@ -2216,7 +2428,30 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             }).join('');
         }
 
-        // ---------- Direct Question Editor ----------
+        // ---------- Direct Question Editor (Single-Best & Multi-Select) ----------
+        function updateEditorCorrectBadge() {
+            let count = 0;
+            for (let i = 1; i <= 5; i += 1) {
+                const chk = document.getElementById(`edit-q-chk-${i}`);
+                const opt = document.getElementById(`edit-q-opt-${i}`);
+                if (chk && chk.checked && opt && opt.value.trim()) {
+                    count += 1;
+                }
+            }
+            const badge = document.getElementById('edit-q-type-badge');
+            const counter = document.getElementById('edit-q-correct-count');
+            const isMulti = count > 1;
+            if (badge) {
+                badge.textContent = isMulti ? `Multi-Select (${count})` : 'Single-Best';
+                badge.className = isMulti
+                    ? 'text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-teal-950/80 text-teal-300 border border-teal-500/40'
+                    : 'text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700';
+            }
+            if (counter) {
+                counter.textContent = `${count} correct selected`;
+            }
+        }
+
         function openQuestionEditor(subjectId, chapterId, questionId) {
             const subj = appState.subjects.find(s => s.id === subjectId);
             const chap = subj?.chapters.find(c => c.id === chapterId);
@@ -2225,14 +2460,22 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
 
             editingQuestionCtx = { subjectId, chapterId, questionId };
             document.getElementById('edit-q-prompt').value = q.question || '';
-            document.getElementById('edit-q-correct').value = q.correctAnswer || '';
 
-            const distractors = (q.options || []).filter(opt => opt !== q.correctAnswer);
-            document.getElementById('edit-q-opt-2').value = distractors[0] || '';
-            document.getElementById('edit-q-opt-3').value = distractors[1] || '';
-            document.getElementById('edit-q-opt-4').value = distractors[2] || '';
-            document.getElementById('edit-q-opt-5').value = distractors[3] || '';
+            const correctSet = new Set(getQuestionCorrectAnswers(q));
+            const allOpts = [...(q.options || [])];
+            correctSet.forEach(ans => {
+                if (ans && !allOpts.includes(ans)) allOpts.unshift(ans);
+            });
+
+            for (let i = 1; i <= 5; i += 1) {
+                const val = allOpts[i - 1] || '';
+                const optInput = document.getElementById(`edit-q-opt-${i}`);
+                const chkInput = document.getElementById(`edit-q-chk-${i}`);
+                if (optInput) optInput.value = val;
+                if (chkInput) chkInput.checked = Boolean(val && correctSet.has(val));
+            }
             document.getElementById('edit-q-explanation').value = q.explanation || '';
+            updateEditorCorrectBadge();
 
             const modal = document.getElementById('question-editor-modal');
             modal.classList.remove('hidden');
@@ -2255,27 +2498,31 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             if (!q) return;
 
             const prompt = (document.getElementById('edit-q-prompt')?.value || '').trim();
-            const correctAnswer = (document.getElementById('edit-q-correct')?.value || '').trim();
-            if (!prompt || !correctAnswer) {
-                showToast('Question prompt and correct answer are required.', 'warning');
+            if (!prompt) {
+                showToast('Question prompt is required.', 'warning');
                 return;
             }
 
-            const extraOpts = [
-                document.getElementById('edit-q-opt-2')?.value || '',
-                document.getElementById('edit-q-opt-3')?.value || '',
-                document.getElementById('edit-q-opt-4')?.value || '',
-                document.getElementById('edit-q-opt-5')?.value || ''
-            ].map(s => s.trim()).filter(Boolean);
+            const options = [];
+            const correctAnswers = [];
+            for (let i = 1; i <= 5; i += 1) {
+                const val = (document.getElementById(`edit-q-opt-${i}`)?.value || '').trim();
+                const isChecked = Boolean(document.getElementById(`edit-q-chk-${i}`)?.checked);
+                if (!val) continue;
+                if (!options.includes(val)) options.push(val);
+                if (isChecked && !correctAnswers.includes(val)) correctAnswers.push(val);
+            }
 
-            const options = [correctAnswer];
-            extraOpts.forEach(opt => {
-                if (!options.includes(opt)) options.push(opt);
-            });
+            if (options.length === 0 || correctAnswers.length === 0) {
+                showToast('Provide at least one choice and check at least one correct answer.', 'warning');
+                return;
+            }
 
             q.question = prompt;
-            q.correctAnswer = correctAnswer;
             q.options = options;
+            q.correctAnswers = correctAnswers;
+            q.correctAnswer = correctAnswers[0];
+            q.type = correctAnswers.length > 1 ? 'multiselect' : 'single';
             q.explanation = (document.getElementById('edit-q-explanation')?.value || '').trim();
 
             saveStateToLocal();
@@ -2286,7 +2533,133 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
         }
 
         // ---------- CSV Import & Prompt Copy ----------
+        const SINGLE_BEST_AI_PROMPT = `Act as an expert musculoskeletal physiotherapy and health sciences educator specializing in psychometric assessment. Read the provided reference material and generate high-quality, exam-style review questions formatted strictly as a CSV block.
+
+Your questions must mirror the exact tone, clinical precision, and structure of standard 5-option medical/physiotherapy board exams, adhering strictly to both EBMA (European Board of Medical Assessors) item-writing guidelines and the rules below.
+
+---
+
+### Step 0: Internal Content Audit & Mapping (Mandatory)
+Before generating any output, internally analyze the source text to extract all discrete facts, biomechanical/physiological mechanisms, clinical assessment procedures, diagnostic criteria, indications, contraindications, and rehabilitation protocols. Map each question to a unique concept or clinical decision point so there are zero duplicate questions or overlapping correct answers.
+
+---
+
+### Part 1: Cognitive Depth & Question Style Distribution
+Generate single-best-answer questions (1 correct answer and 4 plausible distractors per question) across foundational recall and higher-order clinical reasoning:
+
+1. Foundational and Definitional Recall: Concise, focused questions testing essential terminology, anatomical/biomechanical principles, grading scales, or special tests.
+2. Conceptual and Mechanistic Application: Questions requiring students to apply underlying physiological, biomechanical, or neurophysiological mechanisms rather than rote memorization.
+3. Procedural and Chronological Sequencing: Questions testing the exact sequence of phases, clinical steps, or assessment priorities.
+4. Clinical Reasoning and Differential Vignettes: Brief, realistic patient scenarios describing symptom behavior, irritability, aggravating/easing factors, and physical examination findings.
+
+---
+
+### Part 2: EBMA Item-Writing & Distractor Quality Rules
+1. Focused Stems (Cover-the-Options Rule):
+   - Every stem must provide complete context followed by a focused lead-in question ending with a question mark, never an incomplete statement ending in a colon.
+2. Positive Phrasing (Strict Exception Rule):
+   - Write all lead-in questions positively. Do NOT use negative stems (e.g., Which is NOT..., All of the following EXCEPT...).
+   - Sole Exception: Negative phrasing is permitted ONLY when testing critical patient safety or absolute contraindications, in which case the negative term must be CAPITALIZED.
+3. 5 Always-Functional, Parallel Alternatives (No Fillers):
+   - Every question MUST have 5 plausible, functional choices total (1 Correct Answer + 4 Distractors).
+   - Match all 5 options meticulously in grammatical form, sentence structure, clinical specificity, and word length.
+   - Keep options concise; place all rationale and mechanisms exclusively in the Explanation column.
+4. Prohibited Flaws & Test-Wise Cues:
+   - No Roman numeral combination options (e.g., I and II only), no All of the above or None of the above, and no absolute terms (always, never, all, none).
+
+---
+
+### Part 3: Strict CSV & Plain-Text Formatting Rules
+1. Exact Column Headers: Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation
+2. Double-Quote Enclosing: Enclose EVERY individual field in double quotes. Properly escape any double quotes inside a field as double-double-quotes.
+3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only.
+4. Clean Output: Output ONLY valid CSV text inside a single csv code block, with zero conversational filler before or after the block.`;
+
+        const MULTI_SELECT_AI_PROMPT = `Act as an expert musculoskeletal physiotherapy and health sciences educator specializing in psychometric assessment. Read the provided reference material and generate high-quality, exam-style MULTI-SELECT review questions formatted strictly as a CSV block.
+
+Your questions must mirror the exact tone, clinical precision, and structure of standard 5-option medical/physiotherapy board exams, adhering strictly to both EBMA (European Board of Medical Assessors) item-writing guidelines and the rules below.
+
+---
+
+### Step 0: Internal Content Audit & Mapping (Mandatory)
+Before generating any output, internally analyze the source text to extract all discrete facts, biomechanical/physiological mechanisms, clinical assessment procedures, diagnostic criteria, indications, contraindications, and rehabilitation protocols. Map each question to a unique concept or clinical decision point so there are zero duplicate questions or overlapping items.
+
+---
+
+### Part 1: Multi-Select Question Structure & Cognitive Depth
+Generate multi-select questions where 2 to 4 options out of 5 total choices are correct (so at least 1 distractor remains in the distractor columns):
+
+1. Foundational and Definitional Recall: Concise, focused questions testing multiple diagnostic criteria, clinical signs, anatomical structures, or test findings.
+2. Conceptual and Mechanistic Application: Questions requiring students to identify multiple physiological, biomechanical, or neurophysiological mechanisms.
+3. Clinical Reasoning and Differential Vignettes: Brief, realistic patient scenarios requiring selection of all appropriate interventions, precautions, or differential findings.
+
+---
+
+### Part 2: EBMA Item-Writing & Distractor Quality Rules
+1. Focused Stems (Cover-the-Options Rule):
+   - Every stem must provide complete context followed by a focused lead-in question ending with a question mark (e.g., "Which findings are characteristic of this condition?"), never an incomplete statement ending in a colon.
+2. Positive Phrasing (Strict Exception Rule):
+   - Write all lead-in questions positively. Do NOT use negative stems (e.g., Which is NOT..., All of the following EXCEPT...).
+   - Sole Exception: Negative phrasing is permitted ONLY when testing critical patient safety or absolute contraindications, in which case the negative term must be CAPITALIZED.
+3. 5 Always-Functional, Parallel Alternatives (No Fillers):
+   - Every multi-select question MUST have 5 non-empty, distinct choices total across the Correct Answer and Choice 2..5 columns (for example, 2 to 3 correct answers joined with " | " in Column 2, plus enough unique distractors in Columns 3..6 so that unique correct items + non-empty distractors ALWAYS equal 5 distinct options).
+   - Never leave Choice 2..5 blank ("") in a multi-select row; supply 5 complete, non-empty options for every question so column positions never shift or collapse.
+   - Match all 5 options meticulously in grammatical form, sentence structure, clinical specificity, and word length.
+   - Keep options concise; place all rationale and mechanisms exclusively in Column 7 (Explanation).
+4. Prohibited Flaws & Test-Wise Cues:
+   - No Roman numeral combination options (e.g., I and II only), no All of the above or None of the above, and no absolute terms (always, never, all, none).
+
+---
+
+### Part 3: Strict CSV & Plain-Text Formatting Rules
+1. Exact Column Layout (7 Columns): Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation
+   - Always output EXACTLY 7 comma-separated columns per row (never more than 7 columns and never fewer than 7 columns).
+   - Column 1 (Question): The complete question stem.
+   - Column 2 (Correct Answer): All 2 to 3 correct answers joined with " | " (e.g., "Option A | Option B | Option C"). Do NOT repeat any individual correct answer in Choice 2..5.
+   - Columns 3..6 (Choice 2, Choice 3, Choice 4, Choice 5): Provide non-empty distractors so that total distinct options (items in Column 2 + non-empty items in Columns 3..6) equal 5 choices. If only 2 distractors are needed to reach 5 total options, fill the remaining distractor slots with additional plausible distractors rather than leaving empty commas/quotes.
+   - Column 7 (Explanation): ALWAYS the 7th and final column, containing the clinical/mechanistic explanation.
+2. Double-Quote Enclosing: Enclose EVERY individual field in double quotes. Properly escape any double quotes inside a field as double-double-quotes.
+3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only.
+4. Clean Output: Output ONLY valid CSV text inside a single csv code block, with zero conversational filler before or after the block.`;
+
+function setImportQuestionType(type) {
+            importQuestionType = type === 'multiselect' ? 'multiselect' : 'single';
+            renderImportTab();
+        }
+
         function renderImportTab() {
+            const singleBtn = document.getElementById('import-type-single-btn');
+            const multiBtn = document.getElementById('import-type-multi-btn');
+            const hintEl = document.getElementById('import-format-hint');
+            const ta = document.getElementById('csv-textarea');
+            const promptEl = document.getElementById('ai-prompt-template');
+
+            const isMulti = importQuestionType === 'multiselect';
+            if (singleBtn && multiBtn) {
+                singleBtn.className = !isMulti
+                    ? 'px-3.5 py-2 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center space-x-1.5'
+                    : 'px-3.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center space-x-1.5';
+                multiBtn.className = isMulti
+                    ? 'px-3.5 py-2 rounded-lg text-xs font-bold transition-all bg-teal-600 text-white shadow-sm flex items-center space-x-1.5'
+                    : 'px-3.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center space-x-1.5';
+            }
+
+            if (hintEl) {
+                hintEl.innerHTML = isMulti
+                    ? 'Multi-Select Format: <code class="text-teal-300 bg-slate-950 px-1.5 py-0.5 rounded">Question,Ans 1 | Ans 2,Choice 2,Choice 3,Choice 4,Choice 5,Explanation</code>'
+                    : 'Single-Best Format: <code class="text-indigo-300 bg-slate-950 px-1.5 py-0.5 rounded">Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation</code>';
+            }
+
+            if (ta) {
+                ta.placeholder = isMulti
+                    ? '"Which clinical signs are characteristic of upper motor neuron lesions?", "Hyperreflexia | Spasticity | Positive Babinski sign", "Flaccid paralysis", "Marked fasciculations", "", "", "Upper motor neuron lesions result in loss of descending inhibition, producing spasticity, hyperreflexia, and a positive Babinski sign."'
+                    : '"What is the primary function of the heart?", "Pump oxygenated blood through systemic circulation", "Filter metabolic waste from plasma", "Store bile for lipid digestion", "Synthesize red blood cells in marrow", "The heart pumps blood throughout the systemic circulation to deliver oxygen and nutrients."';
+            }
+
+            if (promptEl) {
+                promptEl.textContent = isMulti ? MULTI_SELECT_AI_PROMPT : SINGLE_BEST_AI_PROMPT;
+            }
+
             const subjSel = document.getElementById('import-subject-select');
             if (!subjSel) return;
 
@@ -2351,25 +2724,58 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             lines.forEach((line, idx) => {
                 const cols = parseCSVLine(line);
                 if (cols.length < 2) return;
-                const question = cols[0] || '';
-                const correctAnswer = cols[1] || '';
-                if (!question || !correctAnswer) return;
 
-                // Skip header row if explicitly matching column names
-                if (idx === 0 && question.toLowerCase() === 'question' && correctAnswer.toLowerCase() === 'correct answer') {
+                const firstLower = (cols[0] || '').toLowerCase();
+                const secondLower = (cols[1] || '').toLowerCase();
+
+                if (idx === 0 && ((firstLower === 'question' && secondLower === 'correct answer') || (firstLower === 'type' && secondLower === 'question'))) {
                     return;
                 }
 
-                const distractors = cols.slice(2, 6).filter(Boolean);
-                const explanation = cols[6] || '';
-                const options = [correctAnswer];
-                distractors.forEach(d => {
-                    if (!options.includes(d)) options.push(d);
+                const hasExplicitType = firstLower === 'multiselect' || firstLower === 'multi' || firstLower === 'single' || firstLower === 'mcq';
+                const qType = hasExplicitType
+                    ? ((firstLower === 'multiselect' || firstLower === 'multi') ? 'multiselect' : 'single')
+                    : importQuestionType;
+
+                const question = hasExplicitType ? (cols[1] || '') : (cols[0] || '');
+                const rawCorrectField = hasExplicitType ? (cols[2] || '') : (cols[1] || '');
+                if (!question || !rawCorrectField) return;
+
+                // Strictly cap choice columns to Choice 2..5 (4 columns) and pin Explanation to the adjacent column
+                // so extra/unquoted columns or the explanation can never leak into options.
+                const distractorSlice = hasExplicitType ? cols.slice(3, 7) : cols.slice(2, 6);
+                const rawExplanation = hasExplicitType ? (cols[7] || '') : (cols[6] || '');
+                const extraTrailingSlice = hasExplicitType ? cols.slice(8).filter(Boolean) : cols.slice(7).filter(Boolean);
+                const explanation = extraTrailingSlice.length > 0
+                    ? [rawExplanation, ...extraTrailingSlice].filter(Boolean).join(', ')
+                    : rawExplanation;
+
+                let correctAnswers = [];
+                if (qType === 'multiselect' || rawCorrectField.includes('|')) {
+                    rawCorrectField.split('|').forEach(part => {
+                        const val = part.trim();
+                        if (val && !correctAnswers.includes(val)) correctAnswers.push(val);
+                    });
+                } else {
+                    correctAnswers = [rawCorrectField.trim()];
+                }
+
+                // Cap total unique options at 5 (1 primary/correct slot + up to 4 distractor slots)
+                const options = [...correctAnswers];
+                distractorSlice.filter(Boolean).forEach(d => {
+                    const cleanD = d.trim();
+                    if (cleanD && !options.includes(cleanD) && options.length < 5) {
+                        options.push(cleanD);
+                    }
                 });
 
+                const resolvedMulti = qType === 'multiselect' || correctAnswers.length > 1;
+
                 parsed.push(normalizeQuestion({
+                    type: resolvedMulti ? 'multiselect' : 'single',
                     question,
-                    correctAnswer,
+                    correctAnswer: correctAnswers[0],
+                    correctAnswers,
                     options,
                     explanation,
                     status: 'unseen'
@@ -2383,7 +2789,11 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             const label = document.getElementById('import-preview-count');
             if (!ta || !label) return;
             const list = parseQuestionsFromCSVText(ta.value);
-            label.textContent = `${list.length} valid question${list.length === 1 ? '' : 's'} detected`;
+            const msCount = list.filter(q => isMultiSelectQuestion(q)).length;
+            const sbCount = list.length - msCount;
+            const modeTag = importQuestionType === 'multiselect' ? 'Multi-Select mode' : 'Single-Best mode';
+            const breakdown = list.length > 0 ? ` (${sbCount} single, ${msCount} multi-select)` : '';
+            label.textContent = `${list.length} valid question${list.length === 1 ? '' : 's'} detected [${modeTag}]${breakdown}`;
         }
 
         function handleCSVFileUpload(event) {
@@ -2527,22 +2937,20 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 return;
             }
 
-            // Shuffle matching pool and take requested count
             const pool = [...matching];
             for (let i = pool.length - 1; i > 0; i -= 1) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [pool[i], pool[j]] = [pool[j], pool[i]];
             }
 
-            const initialRefs = pool.slice(0, count);
             activeQuiz = {
                 mode: appState.hub.mode || 'mcq',
-                questionRefs: initialRefs,
+                questionRefs: pool.slice(0, count),
                 index: 0,
                 answeredMap: {},
+                pendingMultiMap: {},
                 flippedMap: {},
-                shuffledOptionsMap: {},
-                recentIndices: initialRefs.length > 0 ? [0] : []
+                shuffledOptionsMap: {}
             };
 
             const navQuiz = document.getElementById('nav-quiz');
@@ -2573,124 +2981,290 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
         }
 
         function renderActiveQuizQuestion() {
-            const ctx = getCurrentQuizQuestionObj();
-            if (!ctx) return;
-            const { ref, subj, chap, q } = ctx;
+    const ctx = getCurrentQuizQuestionObj();
+    if (!ctx) return;
+    const { ref, subj, chap, q } = ctx;
 
-            const total = activeQuiz.questionRefs.length;
-            const idx = activeQuiz.index;
-            const isFlashcardMode = activeQuiz.mode === 'flashcard';
+    const total = activeQuiz.questionRefs.length;
+    const idx = activeQuiz.index;
+    const isFlashcardMode = activeQuiz.mode === 'flashcard';
+    const isMulti = isMultiSelectQuestion(q);
+    const correctAnswers = getQuestionCorrectAnswers(q);
 
-            document.getElementById('quiz-progress-badge').textContent = `Question ${idx + 1} / ${total}`;
-            const statusVal = q.status || computeQuestionStatus(q);
-            const statusPill = document.getElementById('quiz-status-pill');
-            const statusStyles = {
-                mastered: 'bg-emerald-950/80 text-emerald-300 border border-emerald-800',
-                learning: 'bg-amber-950/80 text-amber-300 border border-amber-800',
-                missed: 'bg-rose-950/80 text-rose-300 border border-rose-800',
-                unseen: 'bg-slate-800 text-slate-300 border border-slate-700'
-            };
-            statusPill.textContent = statusVal.toUpperCase();
-            statusPill.className = `text-xs font-semibold px-2.5 py-1 rounded-lg ${statusStyles[statusVal] || statusStyles.unseen}`;
+    document.getElementById('quiz-progress-badge').textContent = `Question ${idx + 1} / ${total}`;
+    const statusVal = q.status || computeQuestionStatus(q);
+    const statusPill = document.getElementById('quiz-status-pill');
+    const statusStyles = {
+        mastered: 'bg-emerald-950/80 text-emerald-300 border border-emerald-800',
+        learning: 'bg-amber-950/80 text-amber-300 border border-amber-800',
+        missed: 'bg-rose-950/80 text-rose-300 border border-rose-800',
+        unseen: 'bg-slate-800 text-slate-300 border border-slate-700'
+    };
+    statusPill.textContent = statusVal.toUpperCase();
+    statusPill.className = `text-xs font-semibold px-2.5 py-1 rounded-lg ${statusStyles[statusVal] || statusStyles.unseen}`;
 
-            document.getElementById('quiz-chapter-label').textContent = `${subj?.name || ''} • ${chap?.title || ''}`;
+    const typeBadge = document.getElementById('quiz-type-badge');
+    if (typeBadge) {
+        if (isMulti) {
+            typeBadge.textContent = `MULTI-SELECT (${correctAnswers.length} OF ${(q.options || []).length})`;
+            typeBadge.classList.remove('hidden');
+        } else {
+            typeBadge.classList.add('hidden');
+        }
+    }
 
-            const shortcutHint = document.getElementById('flashcard-shortcut-hint');
-            if (shortcutHint) {
-                shortcutHint.classList.toggle('hidden', !isFlashcardMode);
-                shortcutHint.classList.toggle('lg:inline-flex', isFlashcardMode);
+    document.getElementById('quiz-chapter-label').textContent = `${subj?.name || ''} • ${chap?.title || ''}`;
+
+    // Update Session Progress Bar (MCQ & Flashcards)
+    let answeredCount = 0;
+    let correctSessionCount = 0;
+    let missedSessionCount = 0;
+    activeQuiz.questionRefs.forEach(itemRef => {
+        const entry = activeQuiz.answeredMap[itemRef.questionId];
+        if (entry) {
+            answeredCount += 1;
+            if (entry.isCorrect) correctSessionCount += 1;
+            else missedSessionCount += 1;
+        }
+    });
+    const progressPct = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
+    const correctWidthPct = total > 0 ? (correctSessionCount / total) * 100 : 0;
+    const missedWidthPct = total > 0 ? (missedSessionCount / total) * 100 : 0;
+
+    const progSummaryEl = document.getElementById('quiz-progress-summary-text');
+    const progCorrectEl = document.getElementById('quiz-score-correct-text');
+    const progMissedEl = document.getElementById('quiz-score-missed-text');
+    const barCorrectEl = document.getElementById('quiz-progress-bar-correct');
+    const barMissedEl = document.getElementById('quiz-progress-bar-missed');
+
+    if (progSummaryEl) {
+        progSummaryEl.textContent = `${answeredCount} of ${total} ${isFlashcardMode ? 'graded' : 'answered'} • ${progressPct}% complete`;
+    }
+    if (progCorrectEl) progCorrectEl.textContent = `${correctSessionCount} Correct`;
+    if (progMissedEl) progMissedEl.textContent = `${missedSessionCount} Missed`;
+    if (barCorrectEl) barCorrectEl.style.width = `${correctWidthPct}%`;
+    if (barMissedEl) barMissedEl.style.width = `${missedWidthPct}%`;
+
+    const shortcutHint = document.getElementById('flashcard-shortcut-hint');
+    if (shortcutHint) {
+        shortcutHint.classList.toggle('hidden', !isFlashcardMode);
+        shortcutHint.classList.toggle('lg:inline-flex', isFlashcardMode);
+    }
+
+    const flagBtn = document.getElementById('quiz-flag-btn');
+    if (flagBtn) {
+        flagBtn.className = q.flagged
+            ? 'px-3 py-1.5 rounded-xl bg-indigo-950 text-indigo-300 text-xs font-semibold border border-indigo-500/60 flex items-center space-x-1.5'
+            : 'px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 flex items-center space-x-1.5';
+    }
+
+    clearQuizFeedbackAnimations();
+    const stage = document.getElementById('quiz-question-stage');
+    if (stage) {
+        triggerAnimatedClass(stage, ['animate-card-reveal']);
+    }
+
+    const outerQuestionText = document.getElementById('quiz-question-text');
+    if (outerQuestionText) {
+        outerQuestionText.textContent = q.question;
+        outerQuestionText.classList.toggle('hidden', isFlashcardMode);
+    }
+
+    const mcqContainer = document.getElementById('quiz-mcq-container');
+    const msBanner = document.getElementById('multiselect-instruction-banner');
+    const msConfirmBar = document.getElementById('multiselect-confirm-bar');
+    const fcContainer = document.getElementById('quiz-flashcard-container');
+    const expBox = document.getElementById('quiz-explanation-box');
+    const expText = document.getElementById('quiz-explanation-text');
+
+    const answeredInfo = activeQuiz.answeredMap[ref.questionId];
+    const explanationContent = String(q.explanation || '').trim();
+
+    if (!isFlashcardMode) {
+        mcqContainer.classList.remove('hidden');
+        fcContainer.classList.add('hidden');
+
+        if (!activeQuiz.shuffledOptionsMap[ref.questionId]) {
+            const opts = [...(q.options || [])];
+            correctAnswers.forEach(ans => {
+                if (ans && !opts.includes(ans)) opts.unshift(ans);
+            });
+            for (let i = opts.length - 1; i > 0; i -= 1) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [opts[i], opts[j]] = [opts[j], opts[i]];
             }
+            activeQuiz.shuffledOptionsMap[ref.questionId] = opts;
+        }
 
-            const flagBtn = document.getElementById('quiz-flag-btn');
-            if (flagBtn) {
-                flagBtn.className = q.flagged
-                    ? 'px-3 py-1.5 rounded-xl bg-indigo-950 text-indigo-300 text-xs font-semibold border border-indigo-500/60 flex items-center space-x-1.5'
-                    : 'px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 flex items-center space-x-1.5';
-            }
+        const displayOpts = activeQuiz.shuffledOptionsMap[ref.questionId];
+        const correctSet = new Set(correctAnswers);
 
-            clearQuizFeedbackAnimations();
-            const stage = document.getElementById('quiz-question-stage');
-            if (stage) {
-                triggerAnimatedClass(stage, ['animate-card-reveal']);
-            }
+        if (!isMulti) {
+            if (msBanner) msBanner.classList.add('hidden');
+            if (msConfirmBar) msConfirmBar.classList.add('hidden');
 
-            const outerQuestionText = document.getElementById('quiz-question-text');
-            if (outerQuestionText) {
-                outerQuestionText.textContent = q.question;
-                outerQuestionText.classList.toggle('hidden', isFlashcardMode);
-            }
+            mcqContainer.innerHTML = displayOpts.map((opt, optIdx) => {
+                const letter = String.fromCharCode(65 + optIdx);
+                let btnClass = 'bg-slate-950/80 hover:bg-slate-800/90 border-slate-800 text-slate-200';
+                let badgeHtml = '';
+                let disabledAttr = '';
 
-            const mcqContainer = document.getElementById('quiz-mcq-container');
-            const fcContainer = document.getElementById('quiz-flashcard-container');
-            const expBox = document.getElementById('quiz-explanation-box');
-            const expText = document.getElementById('quiz-explanation-text');
-
-            const answeredInfo = activeQuiz.answeredMap[ref.questionId];
-
-            if (!isFlashcardMode) {
-                mcqContainer.classList.remove('hidden');
-                fcContainer.classList.add('hidden');
-
-                if (!activeQuiz.shuffledOptionsMap[ref.questionId]) {
-                    const opts = [...(q.options || [])];
-                    if (q.correctAnswer && !opts.includes(q.correctAnswer)) opts.unshift(q.correctAnswer);
-                    for (let i = opts.length - 1; i > 0; i -= 1) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [opts[i], opts[j]] = [opts[j], opts[i]];
+                if (answeredInfo) {
+                    disabledAttr = 'disabled';
+                    if (correctSet.has(opt)) {
+                        btnClass = 'bg-emerald-950/80 border-emerald-500 text-emerald-200';
+                        badgeHtml = '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Correct</span>';
+                    } else if (opt === answeredInfo.selected && !answeredInfo.isCorrect) {
+                        btnClass = 'bg-rose-950/80 border-rose-500 text-rose-200';
+                        badgeHtml = '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">Incorrect</span>';
+                    } else {
+                        btnClass = 'bg-slate-950/40 border-slate-800/60 text-slate-500';
                     }
-                    activeQuiz.shuffledOptionsMap[ref.questionId] = opts;
                 }
 
-                const displayOpts = activeQuiz.shuffledOptionsMap[ref.questionId];
-                mcqContainer.innerHTML = displayOpts.map((opt, optIdx) => {
-                    const letter = String.fromCharCode(65 + optIdx);
-                    let btnClass = 'bg-slate-950/80 hover:bg-slate-800/90 border-slate-800 text-slate-200';
-                    let disabledAttr = '';
+                return `
+                    <button type="button" data-opt-idx="${optIdx}" role="radio" aria-checked="${answeredInfo?.selected === opt ? 'true' : 'false'}" ${disabledAttr} onclick="submitMCQAnswer('${escapeJsString(opt)}', ${optIdx})" class="glint-host mcq-option-btn w-full text-left px-4 py-3.5 rounded-xl border text-sm font-medium flex items-start space-x-3 ${btnClass}">
+                        <span class="font-bold text-xs w-6 h-6 rounded-full flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 shrink-0 mt-0.5">${letter}</span>
+                        <span class="flex-1 leading-relaxed">${escapeHtml(opt)}</span>
+                        ${badgeHtml}
+                    </button>
+                `;
+            }).join('');
+        } else {
+            if (msBanner) {
+                msBanner.classList.remove('hidden');
+                const instrText = document.getElementById('multiselect-instruction-text');
+                if (instrText) instrText.textContent = `Select ALL correct options (${correctAnswers.length} of ${displayOpts.length} apply)`;
+            }
 
-                    if (answeredInfo) {
-                        disabledAttr = 'disabled';
-                        if (opt === q.correctAnswer) {
-                            btnClass = 'bg-emerald-950/80 border-emerald-500 text-emerald-200 animate-success-sweep';
-                        } else if (opt === answeredInfo.selected && !answeredInfo.isCorrect) {
-                            btnClass = 'bg-rose-950/80 border-rose-500 text-rose-200 animate-incorrect-shake';
-                        } else {
-                            btnClass = 'bg-slate-950/40 border-slate-800/60 text-slate-500';
-                        }
-                    }
+            const pendingList = activeQuiz.pendingMultiMap[ref.questionId] || [];
+            const selectedSet = new Set(answeredInfo ? answeredInfo.selected : pendingList);
+            const counterEl = document.getElementById('multiselect-selected-counter');
+            if (counterEl) counterEl.textContent = `${selectedSet.size} selected`;
 
-                    return `
-                        <button type="button" role="radio" aria-checked="${answeredInfo?.selected === opt ? 'true' : 'false'}" ${disabledAttr} onclick="submitMCQAnswer('${escapeJsString(opt)}')" class="mcq-option-btn w-full text-left px-4 py-3.5 rounded-xl border text-sm font-medium flex items-start space-x-3 ${btnClass}">
-                            <span class="font-bold text-xs w-6 h-6 rounded-full flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-300 shrink-0 mt-0.5">${letter}</span>
-                            <span class="flex-1 leading-relaxed">${escapeHtml(opt)}</span>
-                        </button>
-                    `;
-                }).join('');
-
-                if (answeredInfo && q.explanation) {
-                    expBox.classList.remove('hidden');
-                    expText.textContent = q.explanation;
+            if (msConfirmBar) {
+                if (!answeredInfo) {
+                    msConfirmBar.classList.remove('hidden');
+                    const clearBtn = document.getElementById('btn-clear-multiselect');
+                    const confirmBtn = document.getElementById('btn-confirm-multiselect');
+                    if (clearBtn) clearBtn.disabled = selectedSet.size === 0;
+                    if (confirmBtn) confirmBtn.disabled = selectedSet.size === 0;
                 } else {
-                    expBox.classList.add('hidden');
+                    msConfirmBar.classList.add('hidden');
+                }
+            }
+
+            mcqContainer.innerHTML = displayOpts.map((opt, optIdx) => {
+                const isSelected = selectedSet.has(opt);
+                const isCorrectOpt = correctSet.has(opt);
+                let rowClass = 'bg-slate-950/80 hover:bg-slate-800/90 border-slate-800 text-slate-200';
+                let boxClass = 'bg-slate-900 border-slate-600 text-transparent';
+                let statusChip = '';
+                let disabledAttr = '';
+
+                if (!answeredInfo) {
+                    if (isSelected) {
+                        rowClass = 'bg-teal-950/45 border-teal-400/75 text-white ring-1 ring-teal-400/25';
+                        boxClass = 'bg-teal-500 border-teal-400 text-slate-950';
+                    }
+                } else {
+                    disabledAttr = 'disabled';
+                    if (isCorrectOpt && isSelected) {
+                        rowClass = 'bg-emerald-950/75 border-emerald-500 text-emerald-100';
+                        boxClass = 'bg-emerald-500 border-emerald-400 text-slate-950';
+                        statusChip = '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Correct</span>';
+                    } else if (isCorrectOpt && !isSelected) {
+                        rowClass = 'bg-amber-950/55 border-amber-500/80 text-amber-100';
+                        boxClass = 'bg-amber-500/20 border-amber-400 text-amber-300';
+                        statusChip = '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">Missed Correct</span>';
+                    } else if (!isCorrectOpt && isSelected) {
+                        rowClass = 'bg-rose-950/75 border-rose-500 text-rose-100';
+                        boxClass = 'bg-rose-500 border-rose-400 text-white';
+                        statusChip = '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">Incorrect Choice</span>';
+                    } else {
+                        rowClass = 'bg-slate-950/40 border-slate-800/60 text-slate-500';
+                        boxClass = 'bg-slate-900/60 border-slate-800 text-transparent';
+                    }
+                }
+
+                return `
+                    <button type="button" data-opt-idx="${optIdx}" role="checkbox" aria-checked="${isSelected ? 'true' : 'false'}" ${disabledAttr} onclick="toggleMultiSelectOption('${escapeJsString(opt)}')" class="glint-host mcq-option-btn w-full text-left px-4 py-3.5 rounded-xl border text-sm font-medium flex items-start space-x-3 ${rowClass}">
+                        <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${boxClass}">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                        </span>
+                        <span class="flex-1 leading-relaxed">${escapeHtml(opt)}</span>
+                        ${statusChip}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        if (expBox) {
+            if (answeredInfo && explanationContent) {
+                expBox.classList.remove('hidden', '!hidden');
+                expBox.style.setProperty('display', 'block', 'important');
+                expBox.style.visibility = 'visible';
+                expBox.style.opacity = '1';
+                if (expText) {
+                    expText.textContent = explanationContent;
+                    expText.style.removeProperty('display');
                 }
             } else {
-                mcqContainer.classList.add('hidden');
-                fcContainer.classList.remove('hidden');
                 expBox.classList.add('hidden');
+                expBox.classList.remove('!hidden');
+                expBox.style.setProperty('display', 'none', 'important');
+                if (expText) expText.textContent = '';
+            }
+        }
+    } else {
+        mcqContainer.classList.add('hidden');
+        if (msBanner) msBanner.classList.add('hidden');
+        if (msConfirmBar) msConfirmBar.classList.add('hidden');
+        fcContainer.classList.remove('hidden');
+        if (expBox) {
+            expBox.classList.add('hidden');
+            expBox.classList.remove('!hidden');
+            expBox.style.setProperty('display', 'none', 'important');
+            if (expText) expText.textContent = '';
+        }
 
-                const isFlipped = Boolean(activeQuiz.flippedMap[ref.questionId]);
+        const isFlipped = Boolean(activeQuiz.flippedMap[ref.questionId]);
                 const surface = document.getElementById('flashcard-surface');
                 const sideLabel = document.getElementById('flashcard-side-label');
                 const frontContent = document.getElementById('flashcard-front-content');
                 const backContent = document.getElementById('flashcard-back-content');
                 const bottomDock = document.getElementById('flashcard-bottom-dock');
                 const frontQuestionEl = document.getElementById('flashcard-front-question-text');
+                const singleWrap = document.getElementById('flashcard-single-answer-wrap');
+                const multiWrap = document.getElementById('flashcard-multi-answer-wrap');
                 const ansEl = document.getElementById('flashcard-answer-text');
+                const multiHeadingEl = document.getElementById('flashcard-multi-heading');
+                const multiListEl = document.getElementById('flashcard-multi-answer-list');
                 const expWrap = document.getElementById('flashcard-explanation-wrap');
                 const expDivider = document.getElementById('flashcard-explanation-divider');
                 const fcExpText = document.getElementById('flashcard-explanation-text');
 
                 if (frontQuestionEl) frontQuestionEl.textContent = q.question;
-                if (ansEl) ansEl.textContent = q.correctAnswer;
+
+                if (isMulti) {
+                    singleWrap?.classList.add('hidden');
+                    multiWrap?.classList.remove('hidden');
+                    if (multiHeadingEl) {
+                        multiHeadingEl.textContent = 'Correct Answers';
+                    }
+                    if (multiListEl) {
+                        multiListEl.innerHTML = correctAnswers.map((ans, aIdx) => `
+                            <li class="flex items-start space-x-3 p-3 rounded-xl bg-emerald-950/45 border border-emerald-500/35 text-emerald-200 text-sm sm:text-base font-semibold">
+                                <span class="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${aIdx + 1}</span>
+                                <span class="leading-snug">${escapeHtml(ans)}</span>
+                            </li>
+                        `).join('');
+                    }
+                } else {
+                    singleWrap?.classList.remove('hidden');
+                    multiWrap?.classList.add('hidden');
+                    if (ansEl) ansEl.textContent = correctAnswers[0] || q.correctAnswer;
+                }
 
                 if (q.explanation) {
                     expWrap?.classList.remove('hidden');
@@ -2732,128 +3306,20 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 }
             }
 
-            const quizProgressWrap = document.getElementById('quiz-bottom-progress-wrap');
-            const quizProgressSummary = document.getElementById('quiz-progress-summary');
-            const quizProgressPct = document.getElementById('quiz-progress-pct');
-            const quizProgressBar = document.getElementById('quiz-progress-bar');
-            const quizRecentRow = document.getElementById('quiz-recent-row');
-
-            if (quizProgressWrap) {
-                quizProgressWrap.classList.remove('hidden');
-
-                if (!Array.isArray(activeQuiz.recentIndices)) {
-                    activeQuiz.recentIndices = [];
-                }
-                activeQuiz.recentIndices = activeQuiz.recentIndices.filter(i => i !== idx);
-                activeQuiz.recentIndices.push(idx);
-                if (activeQuiz.recentIndices.length > 8) {
-                    activeQuiz.recentIndices = activeQuiz.recentIndices.slice(-8);
-                }
-
-                const gradedCount = Object.keys(activeQuiz.answeredMap || {}).length;
-                const pct = total > 0 ? Math.round((gradedCount / total) * 100) : 0;
-                const unitLabel = isFlashcardMode ? 'Card' : 'Question';
-                if (quizProgressSummary) {
-                    quizProgressSummary.textContent = `${unitLabel} ${idx + 1} of ${total} • ${gradedCount} graded`;
-                }
-                if (quizProgressPct) {
-                    quizProgressPct.textContent = `${pct}%`;
-                }
-                if (quizProgressBar) {
-                    quizProgressBar.style.width = `${pct}%`;
-                }
-
-                if (quizRecentRow) {
-                    const prevRects = new Map();
-                    quizRecentRow.querySelectorAll('[data-q-idx]').forEach(el => {
-                        prevRects.set(el.getAttribute('data-q-idx'), el.getBoundingClientRect());
-                    });
-
-                    // Build ordered track: past/answered on left -> current (most recent) in centre -> upcoming on right
-                    const pastIndices = [];
-                    for (let i = 0; i < idx; i += 1) pastIndices.push(i);
-                    const upcomingIndices = [];
-                    for (let i = idx + 1; i < total; i += 1) upcomingIndices.push(i);
-
-                    // Keep a balanced window centered around idx so the strip spans full width cleanly
-                    const maxSide = 9;
-                    const visiblePast = pastIndices.slice(-maxSide);
-                    const visibleUpcoming = upcomingIndices.slice(0, maxSide);
-                    const orderedIndices = [...visiblePast, idx, ...visibleUpcoming];
-
-                    quizRecentRow.innerHTML = orderedIndices.map(qIdx => {
-                        const itemRef = activeQuiz.questionRefs[qIdx];
-                        if (!itemRef) return '';
-                        const isCurrent = qIdx === idx;
-                        const isAnswered = Object.prototype.hasOwnProperty.call(activeQuiz.answeredMap || {}, itemRef.questionId);
-                        const ans = activeQuiz.answeredMap[itemRef.questionId]?.isCorrect;
-
-                        let boxStyle = '';
-                        let sizeClass = 'w-5 h-5 sm:w-6 sm:h-6 rounded-[5px]';
-
-                        if (isCurrent) {
-                            sizeClass = 'w-6 h-6 sm:w-7 sm:h-7 rounded-[6px] scale-110 z-10';
-                            if (ans === true) {
-                                boxStyle = 'bg-emerald-400 border-emerald-200 ring-2 ring-indigo-400 shadow-[0_0_12px_rgba(52,211,153,0.55)]';
-                            } else if (ans === false) {
-                                boxStyle = 'bg-rose-400 border-rose-200 ring-2 ring-indigo-400 shadow-[0_0_12px_rgba(251,113,133,0.55)]';
-                            } else {
-                                boxStyle = 'bg-indigo-400 border-indigo-200 ring-2 ring-white/70 shadow-[0_0_12px_rgba(129,140,248,0.65)]';
-                            }
-                        } else if (isAnswered) {
-                            if (ans === true) {
-                                boxStyle = 'bg-emerald-500/85 border-emerald-400/70 opacity-90 hover:opacity-100';
-                            } else {
-                                boxStyle = 'bg-rose-500/85 border-rose-400/70 opacity-90 hover:opacity-100';
-                            }
-                        } else if (qIdx < idx) {
-                            // Visited/past ungraded shifted left
-                            boxStyle = 'bg-slate-600/80 border-slate-500/70 opacity-75 hover:opacity-100';
-                        } else {
-                            // Upcoming on the right shifting toward centre
-                            boxStyle = 'bg-slate-800/90 border-slate-700/80 opacity-65 hover:opacity-100';
-                        }
-
-                        const roleLabel = isCurrent
-                            ? `Current question ${qIdx + 1}`
-                            : (qIdx < idx ? `Previous question ${qIdx + 1}` : `Upcoming question ${qIdx + 1}`);
-
-                        return `<button type="button" data-q-idx="${qIdx}" onclick="jumpToQuizQuestion(${qIdx})" aria-label="${roleLabel}" class="recent-box-item ${sizeClass} border shrink-0 cursor-pointer ${boxStyle}"></button>`;
-                    }).join('');
-
-                    // FLIP animation so boxes visibly shift left and right into place around the centre
-                    requestAnimationFrame(() => {
-                        quizRecentRow.querySelectorAll('[data-q-idx]').forEach(el => {
-                            const key = el.getAttribute('data-q-idx');
-                            const oldRect = prevRects.get(key);
-                            if (!oldRect) return;
-                            const newRect = el.getBoundingClientRect();
-                            const dx = oldRect.left - newRect.left;
-                            if (Math.abs(dx) > 0.5) {
-                                el.style.transition = 'none';
-                                el.style.transform = `translateX(${dx}px)${key === String(idx) ? ' scale(1.1)' : ''}`;
-                                void el.offsetWidth;
-                                el.style.transition = '';
-                                el.style.transform = '';
-                            }
-                        });
-                    });
-                }
-            }
-
             const prevBtn = document.getElementById('quiz-prev-btn');
             const nextBtn = document.getElementById('quiz-next-btn');
             if (prevBtn) prevBtn.disabled = idx === 0;
             if (nextBtn) nextBtn.textContent = idx === total - 1 ? 'Finish Session' : 'Next Question';
         }
 
-        function submitMCQAnswer(chosenOption) {
+        function submitMCQAnswer(chosenOption, optIdx) {
             const ctx = getCurrentQuizQuestionObj();
             if (!ctx) return;
             const { ref, q } = ctx;
             if (activeQuiz.answeredMap[ref.questionId]) return;
 
-            const isCorrect = chosenOption === q.correctAnswer;
+            const correctAnswers = getQuestionCorrectAnswers(q);
+            const isCorrect = correctAnswers.includes(chosenOption);
             q.shown = true;
             q.seenCount = (parseInt(q.seenCount, 10) || 0) + 1;
             if (isCorrect) {
@@ -2865,15 +3331,82 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
 
             activeQuiz.answeredMap[ref.questionId] = { selected: chosenOption, isCorrect };
 
-            const stage = document.getElementById('quiz-question-stage');
-            if (stage) {
-                stage.classList.remove('animate-success-sweep', 'animate-incorrect-shake');
-                void stage.offsetWidth;
-                stage.classList.add(isCorrect ? 'animate-success-sweep' : 'animate-incorrect-shake');
+            saveStateToLocal();
+            renderActiveQuizQuestion();
+
+            const displayOpts = activeQuiz.shuffledOptionsMap[ref.questionId] || [];
+            displayOpts.forEach((opt, i) => {
+                if (correctAnswers.includes(opt)) {
+                    const btn = document.querySelector(`#quiz-mcq-container button[data-opt-idx="${i}"]`);
+                    triggerSuccessGlint(btn);
+                }
+            });
+            if (!isCorrect && typeof optIdx === 'number') {
+                const wrongBtn = document.querySelector(`#quiz-mcq-container button[data-opt-idx="${optIdx}"]`);
+                triggerAnimatedClass(wrongBtn, ['animate-incorrect-shake']);
             }
+        }
+
+        function toggleMultiSelectOption(optionText) {
+            const ctx = getCurrentQuizQuestionObj();
+            if (!ctx) return;
+            const { ref, q } = ctx;
+            if (!isMultiSelectQuestion(q) || activeQuiz.answeredMap[ref.questionId]) return;
+
+            const list = activeQuiz.pendingMultiMap[ref.questionId] || [];
+            const idx = list.indexOf(optionText);
+            if (idx >= 0) list.splice(idx, 1);
+            else list.push(optionText);
+            activeQuiz.pendingMultiMap[ref.questionId] = list;
+            renderActiveQuizQuestion();
+        }
+
+        function clearMultiSelectChoices() {
+            const ctx = getCurrentQuizQuestionObj();
+            if (!ctx) return;
+            const { ref } = ctx;
+            if (activeQuiz.answeredMap[ref.questionId]) return;
+            activeQuiz.pendingMultiMap[ref.questionId] = [];
+            renderActiveQuizQuestion();
+        }
+
+        function confirmMultiSelectAnswer() {
+            const ctx = getCurrentQuizQuestionObj();
+            if (!ctx) return;
+            const { ref, q } = ctx;
+            if (!isMultiSelectQuestion(q) || activeQuiz.answeredMap[ref.questionId]) return;
+
+            const selected = [...(activeQuiz.pendingMultiMap[ref.questionId] || [])];
+            if (selected.length === 0) return;
+
+            const selectedSet = new Set(selected);
+            const correctAnswers = getQuestionCorrectAnswers(q);
+            const correctSet = new Set(correctAnswers);
+            const isExactMatch = selectedSet.size === correctSet.size && [...correctSet].every(ans => selectedSet.has(ans));
+
+            q.shown = true;
+            q.seenCount = (parseInt(q.seenCount, 10) || 0) + 1;
+            if (isExactMatch) {
+                q.correctCount = (parseInt(q.correctCount, 10) || 0) + 1;
+            } else {
+                q.wrongCount = (parseInt(q.wrongCount, 10) || 0) + 1;
+            }
+            q.status = computeQuestionStatus(q, appState.settings);
+
+            activeQuiz.answeredMap[ref.questionId] = { selected, isCorrect: isExactMatch };
 
             saveStateToLocal();
             renderActiveQuizQuestion();
+
+            const displayOpts = activeQuiz.shuffledOptionsMap[ref.questionId] || [];
+            displayOpts.forEach((opt, i) => {
+                const btn = document.querySelector(`#quiz-mcq-container button[data-opt-idx="${i}"]`);
+                if (correctSet.has(opt) && selectedSet.has(opt)) {
+                    triggerSuccessGlint(btn);
+                } else if (!correctSet.has(opt) && selectedSet.has(opt)) {
+                    triggerAnimatedClass(btn, ['animate-incorrect-shake']);
+                }
+            });
         }
 
         function flipActiveFlashcard() {
@@ -2903,10 +3436,10 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             renderActiveQuizQuestion();
 
             const surface = document.getElementById('flashcard-surface');
-            if (surface) {
-                surface.classList.remove('animate-flashcard-flip', 'animate-success-sweep', 'animate-incorrect-shake');
-                void surface.offsetWidth;
-                surface.classList.add(isCorrect ? 'animate-success-sweep' : 'animate-incorrect-shake');
+            if (isCorrect) {
+                triggerSuccessGlint(surface);
+            } else {
+                triggerAnimatedClass(surface, ['animate-incorrect-shake']);
             }
 
             if (activeQuiz.index === activeQuiz.questionRefs.length - 1) {
@@ -2937,19 +3470,11 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             ];
             targets.forEach(el => {
                 if (!el) return;
-                el.classList.remove('animate-success-sweep', 'animate-incorrect-shake');
+                el.classList.remove('animate-success-sweep', 'animate-success-glint', 'animate-incorrect-shake');
                 el.style.backgroundImage = '';
                 el.style.backgroundSize = '';
                 el.style.backgroundPosition = '';
             });
-        }
-
-        function jumpToQuizQuestion(targetIdx) {
-            if (!activeQuiz) return;
-            if (targetIdx < 0 || targetIdx >= activeQuiz.questionRefs.length) return;
-            clearQuizFeedbackAnimations();
-            activeQuiz.index = targetIdx;
-            renderActiveQuizQuestion();
         }
 
         function prevQuizQuestion() {
@@ -2998,6 +3523,14 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
             el.classList.add(...list);
         }
 
+        function triggerSuccessGlint(el) {
+            if (!el) return;
+            el.classList.add('glint-host');
+            el.classList.remove('animate-success-glint');
+            void el.offsetWidth;
+            el.classList.add('animate-success-glint');
+        }
+
         function animateQuizConfigPanel() {
             const panel = document.querySelector('#tab-hub .rounded-3xl');
             triggerAnimatedClass(panel, ['animate-config-update']);
@@ -3038,9 +3571,10 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                 ].some(m => m && !m.classList.contains('hidden'));
                 if (modalOpen) return;
 
+                const ctx = getCurrentQuizQuestionObj();
+                if (!ctx) return;
+
                 if (activeQuiz.mode === 'flashcard') {
-                    const ctx = getCurrentQuizQuestionObj();
-                    if (!ctx) return;
                     if (event.code === 'Space') {
                         event.preventDefault();
                         flipActiveFlashcard();
@@ -3064,6 +3598,19 @@ Generate a balanced mix of basic foundational recall and higher-order, concept-c
                     if (event.key === 'ArrowRight') {
                         event.preventDefault();
                         nextQuizQuestion();
+                        return;
+                    }
+                } else if (isMultiSelectQuestion(ctx.q) && !activeQuiz.answeredMap[ctx.ref.questionId]) {
+                    const num = parseInt(event.key, 10);
+                    const opts = activeQuiz.shuffledOptionsMap[ctx.ref.questionId] || [];
+                    if (num >= 1 && num <= opts.length) {
+                        event.preventDefault();
+                        toggleMultiSelectOption(opts[num - 1]);
+                        return;
+                    }
+                    if (event.key === 'Enter' && (activeQuiz.pendingMultiMap[ctx.ref.questionId] || []).length > 0) {
+                        event.preventDefault();
+                        confirmMultiSelectAnswer();
                         return;
                     }
                 }
