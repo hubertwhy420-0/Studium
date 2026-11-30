@@ -2600,13 +2600,14 @@ Generate multi-select questions where 2 to 4 options out of 5 total choices are 
 
 ### Part 3: Strict CSV & Plain-Text Formatting Rules
 1. Exact Column Layout (7 Columns): Question,Correct Answer,Choice 2,Choice 3,Choice 4,Choice 5,Explanation
-   - Always output EXACTLY 7 comma-separated columns per row (never more than 7 columns and never fewer than 7 columns).
+   - Always output EXACTLY 7 comma-separated columns per row.
    - Column 1 (Question): The complete question stem.
    - Column 2 (Correct Answer): All 2 to 3 correct answers joined with " | " (e.g., "Option A | Option B | Option C"). Do NOT repeat any individual correct answer in Choice 2..5.
    - Columns 3..6 (Choice 2, Choice 3, Choice 4, Choice 5): Provide non-empty distractors so that total distinct options (items in Column 2 + non-empty items in Columns 3..6) equal 5 choices. If only 2 distractors are needed to reach 5 total options, fill the remaining distractor slots with additional plausible distractors rather than leaving empty commas/quotes.
-   - Column 7 (Explanation): ALWAYS the 7th and final column, containing the clinical/mechanistic explanation.
+   - Column 7 (Explanation): ALWAYS the 7th and final column, containing the clinical/mechanistic explanation. ALWAYS provide an explanation for every question
 2. Double-Quote Enclosing: Enclose EVERY individual field in double quotes. Properly escape any double quotes inside a field as double-double-quotes.
-3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only.
+3. Zero Citation Tags or Formatting Artifacts: Strictly prohibit any citation markers, bracketed reference tags (e.g., [1]), slide numbers, page numbers, or Markdown bold/italic syntax inside ANY cell of the CSV. Use clean, plain text only. Remove any mention of "the lecture"
+4. Ensure that the output has one item per column, and avoid any output resulting in multiple options in one column that affect output quality. 
 4. Clean Output: Output ONLY valid CSV text inside a single csv code block, with zero conversational filler before or after the block.`;
 
 function setImportQuestionType(type) {
