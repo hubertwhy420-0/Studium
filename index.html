@@ -3118,7 +3118,7 @@ function setImportQuestionType(type) {
             if (msBanner) {
                 msBanner.classList.remove('hidden');
                 const instrText = document.getElementById('multiselect-instruction-text');
-                if (instrText) instrText.textContent = `Select ALL correct options (${correctAnswers.length} of ${displayOpts.length} apply)`;
+                if (instrText) instrText.textContent = `Select ALL correct options`;
             }
 
             const pendingList = activeQuiz.pendingMultiMap[ref.questionId] || [];
